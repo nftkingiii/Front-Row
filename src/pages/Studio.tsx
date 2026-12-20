@@ -5,6 +5,13 @@ import { api, ApiError, designerToken } from '../api';
 import { Chrome, usePageTitle } from '../ui/Chrome';
 import { NotFound } from './NotFound';
 
+const SAMPLE_LOOKS = [
+  { id: 'wrap', name: 'Woven wrap dress', price: '₦85,000' },
+  { id: 'tailor', name: 'Sculpted blazer, wide trousers', price: '₦120,000' },
+  { id: 'fringe', name: 'Fringe column gown', price: '₦150,000' },
+  { id: 'print', name: 'Printed crop top and maxi skirt', price: '₦70,000' },
+];
+
 export function Studio() {
   const { slug = '' } = useParams();
   const token = designerToken(slug);
@@ -31,6 +38,27 @@ export function Studio() {
       await api.addLook(slug, token, new FormData(form));
       form.reset();
       setPreview('');
+      await load();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addSamples() {
+    setBusy(true);
+    setErr('');
+    try {
+      for (const l of SAMPLE_LOOKS) {
+        const blob = await (await fetch(`/samples/garment-${l.id}.jpg`)).blob();
+        const fd = new FormData();
+        fd.append('image', new File([blob], `${l.id}.jpg`, { type: 'image/jpeg' }));
+        fd.append('name', l.name);
+        fd.append('sizes', 'S, M, L');
+        fd.append('price', l.price);
+        await api.addLook(slug, token, fd);
+      }
       await load();
     } catch (e) {
       setErr((e as Error).message);
@@ -67,6 +95,7 @@ export function Studio() {
             </div>
             {err && <p className="err" role="alert">{err}</p>}
             <button className="btn primary" disabled={busy || !token}>{busy ? 'Adding…' : 'Add to the show'}</button>
+            {show && show.looks.length === 0 && <button type="button" className="btn" disabled={busy || !token} onClick={addSamples}>Try it with four sample looks</button>}
           </form>
           <div className="secret">
             <span className="small">Guest link, for screens and posts</span>

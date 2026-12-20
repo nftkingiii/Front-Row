@@ -26,7 +26,7 @@ export function Fitting() {
   const mode = useMode();
   const [show, setShow] = useState<PublicShow | null>(null);
   const [missing, setMissing] = useState(false);
-  const [selfie, setSelfie] = useState<{ file: File; url: string } | null>(null);
+  const [selfie, setSelfie] = useState<{ file: File; url: string; sample?: boolean } | null>(null);
   const [consent, setConsent] = useState(false);
   const [chosen, setChosen] = useState<string | null>(lookId || null);
   const [step, setStep] = useState(0);
@@ -57,12 +57,21 @@ export function Fitting() {
 
   const advance = (to: number) => setTimeout(() => setStep(to), reduced() ? 100 : 650);
 
-  function pickSelfie(file: File | undefined) {
+  function pickSelfie(file: File | undefined, sample = false) {
     if (!file) return;
     if (selfie) URL.revokeObjectURL(selfie.url);
-    setSelfie({ file, url: URL.createObjectURL(file) });
+    setSelfie({ file, url: URL.createObjectURL(file), sample });
     setError(null);
     advance(chosen ? 2 : 1);
+  }
+
+  async function useSampleModel() {
+    try {
+      const blob = await (await fetch('/samples/model.jpg')).blob();
+      pickSelfie(new File([blob], 'sample-model.jpg', { type: 'image/jpeg' }), true);
+    } catch {
+      setError({ step: 0, message: 'Could not load our model just now. Try again, or add your own photo.' });
+    }
   }
 
   function pickLook(id: string) {
@@ -80,7 +89,7 @@ export function Fitting() {
     fd.append('selfie', selfie.file);
     fd.append('show', slug);
     fd.append('lookId', look.id);
-    fd.append('consent', String(consent));
+    fd.append('consent', String(consent || !!selfie.sample));
     const t0 = Date.now();
     const expected = mode === 'live' ? 22000 : 8000;
     try {
@@ -165,7 +174,7 @@ export function Fitting() {
           <article className="card" {...cardProps(0)} aria-label="Step 1, your photo">
             <div className="cardhead"><h2>You</h2><span className="cardno">I</span></div>
             <div className="view">
-              {selfie ? <><img src={selfie.url} alt="Your photo" /><span className="picked">Photo added</span></> : <p className="ph">Head to knees, facing the camera</p>}
+              {selfie ? <><img src={selfie.url} alt={selfie.sample ? 'Sample model' : 'Your photo'} /><span className="picked">{selfie.sample ? 'Our model' : 'Photo added'}</span></> : <p className="ph">Head to knees, facing the camera</p>}
             </div>
             <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>
@@ -174,6 +183,7 @@ export function Fitting() {
               {selfie ? 'Use a different photo' : 'Add your photo'}
               <input type="file" accept="image/*" disabled={!consent} onChange={(e) => { pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
+            <button type="button" className="btn" onClick={useSampleModel}>Use our model</button>
           </article>
 
           <article className="card" {...cardProps(1)} aria-label="Step 2, choose a look">
@@ -195,12 +205,12 @@ export function Fitting() {
             <div className="cardhead"><h2>Wear</h2><span className="cardno">III</span></div>
             <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(1)}>Change the look</button>
             <div className="pair">
-              <div>{selfie && <img src={selfie.url} alt="Your photo" />}</div>
+              <div>{selfie && <img src={selfie.url} alt={selfie.sample ? 'Sample model' : 'Your photo'} />}</div>
               <span className="plus" aria-hidden="true">+</span>
               <div>{look && <img src={look.imageUrl} alt={look.name} />}</div>
             </div>
             {error?.step === 2 && <p className="err" role="alert">{error.message}</p>}
-            <button className="btn primary big" disabled={!selfie || !look || !consent || !!fitting} onClick={wear}>Wear it</button>
+            <button className="btn primary big" disabled={!selfie || !look || !(consent || selfie.sample) || !!fitting} onClick={wear}>Wear it</button>
             {look && <p className="hint">{look.name}{look.price ? `, ${look.price}` : ''}</p>}
           </article>
         </div>

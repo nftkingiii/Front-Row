@@ -13,6 +13,10 @@ npm test
 npm run build && npm start   # production, one server on $PORT
 ```
 
+## Sample looks and model
+
+The studio offers "Try it with four sample looks" on an empty show, and the fitting room has "Use our model" for guests who'd rather not use a selfie. Both use the AI-generated images in `public/samples` (see its README).
+
 ## Clothsy key
 
 With no key the app runs in demo mode: every screen works, and try-ons return a clearly labelled stand-in image from a built-in copy of the Clothsy API, so no credits are spent.
