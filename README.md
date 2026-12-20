@@ -29,6 +29,17 @@ CLOTHSY_API_KEY=your-key npm start
 
 The key is read only on the server and is never sent to the browser. See `.env.example` for the other settings (`PUBLIC_BASE_URL` for QR links, `DATA_DIR` for storage, `TRYON_MODE=mock` to force demo mode).
 
+## Deploy
+
+Front Row is one long-running Node server. It keeps a fitting-room queue in memory (to stay under Clothsy's 12 starts a minute), saves looks and try-on results to disk (Clothsy result links expire after 24 hours), and streams the live demand board. So it needs a host that keeps the process running and gives it a disk, such as Railway, Render or Fly.io.
+
+1. Build command `npm run build`, start command `npm start`. The server listens on `PORT`.
+2. Attach a persistent volume and set `DATA_DIR` to its mount path, for example `/data`.
+3. Set `PUBLIC_BASE_URL` to the site's address, so the QR codes point to it.
+4. When the key arrives, add `CLOTHSY_API_KEY` as a secret variable and redeploy.
+
+Vercel's serverless functions don't fit as is: they stop after each request, so the queue and the board stream would cut off, and their disk is wiped. Running there would mean moving storage to Vercel Blob and a Redis store, and replacing the queue and the stream with polling.
+
 ## Privacy
 
 Guests must confirm they are over 18 and agree before their photo is sent. The photo is deleted from Front Row as soon as the try-on finishes, and every result carries the caption "AI-generated try-on. The real fit may differ."
