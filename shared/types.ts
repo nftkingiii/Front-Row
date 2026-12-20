@@ -1,3 +1,5 @@
+import type { PresetId } from './presets.js';
+
 export type TryonStatus = 'queued' | 'running' | 'success' | 'failed';
 
 export interface PublicLook {
@@ -7,6 +9,8 @@ export interface PublicLook {
   price: string | null;
   sizes: string[];
   imageUrl: string;
+  /** Set when the look is one of our sample looks with ready-made house-model photos. */
+  preset: PresetId | null;
 }
 
 export interface PublicShow {

@@ -15,7 +15,7 @@ npm run build && npm start   # production, one server on $PORT
 
 ## Sample looks and model
 
-The studio offers "Try it with four sample looks" on an empty show, and the fitting room has "Use our model" for guests who'd rather not use a selfie. Both use the AI-generated images in `public/samples` (see its README).
+The studio offers "Try it with seven sample looks" on an empty show: four womenswear and three menswear. The fitting room has two house models, "Use her" and "Use him", for guests who'd rather not use a selfie. When a house model wears one of their own sample looks, the reveal shows ready-made photos with preset poses (standing, walking, posing) and the back, and spends no Clothsy try-on. A guest's own photo always gets a live try-on. All of these images are AI-generated (see `public/samples/README.md`).
 
 ## Clothsy key
 

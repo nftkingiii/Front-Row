@@ -10,6 +10,9 @@ const SAMPLE_LOOKS = [
   { id: 'tailor', name: 'Sculpted blazer, wide trousers', price: '₦120,000' },
   { id: 'fringe', name: 'Fringe column gown', price: '₦150,000' },
   { id: 'print', name: 'Printed crop top and maxi skirt', price: '₦70,000' },
+  { id: 'adire', name: 'Adire camp shirt, linen trousers', price: '₦55,000' },
+  { id: 'kaftan', name: 'Emerald senator kaftan', price: '₦95,000' },
+  { id: 'suit', name: 'Double-breasted brown suit', price: '₦180,000' },
 ];
 
 export function Studio() {
@@ -57,6 +60,7 @@ export function Studio() {
         fd.append('name', l.name);
         fd.append('sizes', 'S, M, L');
         fd.append('price', l.price);
+        fd.append('preset', l.id);
         await api.addLook(slug, token, fd);
       }
       await load();
@@ -95,7 +99,7 @@ export function Studio() {
             </div>
             {err && <p className="err" role="alert">{err}</p>}
             <button className="btn primary" disabled={busy || !token}>{busy ? 'Adding…' : 'Add to the show'}</button>
-            {show && show.looks.length === 0 && <button type="button" className="btn" disabled={busy || !token} onClick={addSamples}>Try it with four sample looks</button>}
+            {show && show.looks.length === 0 && <button type="button" className="btn" disabled={busy || !token} onClick={addSamples}>Try it with seven sample looks</button>}
           </form>
           <div className="secret">
             <span className="small">Guest link, for screens and posts</span>

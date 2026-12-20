@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { TryonStatus } from '../shared/types.js';
+import type { PresetId } from '../shared/presets.js';
 
 export interface Show {
   id: string;
@@ -19,6 +20,7 @@ export interface Look {
   price: string | null;
   sizes: string[];
   file: string; // relative to dataDir/looks
+  preset?: PresetId | null;
   clothsyImageId: string | null;
   clothsyImageExpiresAt: string | null;
   createdAt: string;

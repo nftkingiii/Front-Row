@@ -12,6 +12,7 @@ import { Store, type Look, type Show, type Tryon } from './store.js';
 import { Events } from './events.js';
 import { FittingRoom } from './fittingRoom.js';
 import type { BoardView, PublicLook, PublicShow, TryonView } from '../shared/types.js';
+import { isPreset } from '../shared/presets.js';
 
 const shortId = customAlphabet('abcdefghjkmnpqrstuvwxyz23456789', 10);
 const MAX_UPLOAD = 15 * 1024 * 1024;
@@ -36,7 +37,7 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
       res.status(tooBig ? 413 : 400).json({ code: tooBig ? 'IMAGE_TOO_LARGE' : 'BAD_UPLOAD', message: tooBig ? 'That photo is over 15 MB.' : 'The upload did not work.' });
     });
 
-  const publicLook = (l: Look): PublicLook => ({ id: l.id, n: l.n, name: l.name, price: l.price, sizes: l.sizes, imageUrl: `/files/looks/${l.file}` });
+  const publicLook = (l: Look): PublicLook => ({ id: l.id, n: l.n, name: l.name, price: l.price, sizes: l.sizes, imageUrl: `/files/looks/${l.file}`, preset: l.preset ?? null });
   const publicShow = (s: Show): PublicShow => ({ slug: s.slug, title: s.title, designerName: s.designerName, looks: store.looksFor(s.id).map(publicLook) });
   const tryonView = (t: Tryon): TryonView => ({
     id: t.id,
@@ -102,7 +103,7 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
     const n = Math.max(0, ...store.looksFor(s.id).map((l) => l.n)) + 1;
     const look: Look = {
       id, showId: s.id, n, name, price: clean(req.body?.price, 24) || null, sizes: sizes.length ? sizes : ['One size'],
-      file: `${id}.jpg`, clothsyImageId: null, clothsyImageExpiresAt: null, createdAt: new Date().toISOString(),
+      file: `${id}.jpg`, preset: isPreset(req.body?.preset) ? req.body.preset : null, clothsyImageId: null, clothsyImageExpiresAt: null, createdAt: new Date().toISOString(),
     };
     store.data.looks.push(look);
     store.save();
