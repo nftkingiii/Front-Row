@@ -143,11 +143,11 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
  background:
   linear-gradient(180deg,#0009 0,#0000 18%,#0000 70%,#0007 100%),
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-  repeating-linear-gradient(90deg,#06092a 0,#1b2b8f 6%,#4d63e0 10.5%,#2238b5 13%,#0d164f 18%,#06092a 20%);
+  repeating-linear-gradient(90deg,#1c0508 0,#5a0f1a 6%,#9c2a38 10.5%,#741624 13%,#33080e 18%,#1c0508 20%);
  background-blend-mode:normal,soft-light,normal}
 .cur.l i{border-bottom-right-radius:0 0}.cur.r i{border-bottom-left-radius:0 0}
 .valance{position:absolute;left:-2%;right:-2%;top:0;height:13%;z-index:3;pointer-events:none;
- background:radial-gradient(60% 120% at 50% -10%,#3c52d6 0,#1b2b8f 45%,#070b33 100%) 0 0/25% 100%;
+ background:radial-gradient(60% 120% at 50% -10%,#a02e3c 0,#5a0f1a 45%,#1a0407 100%) 0 0/25% 100%;
  -webkit-mask:radial-gradient(60% 75% at 50% 0,#000 98%,#0000 100%) 0 0/25% 100%;mask:radial-gradient(60% 75% at 50% 0,#000 98%,#0000 100%) 0 0/25% 100%;
  filter:drop-shadow(0 6px 6px #0008)}
 .valance::after{content:"";position:absolute;left:0;right:0;bottom:6%;height:8%;background:repeating-linear-gradient(90deg,#c9a24a 0 2px,#f3dc93 2px 3px,#8a6a22 3px 5px);opacity:.9}
@@ -159,7 +159,7 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
 @keyframes openR{0%{transform:none}12%{transform:translateX(-2%) scaleX(1.02)}100%{transform:scaleX(.2)}}
 @keyframes hemL{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}100%{clip-path:polygon(0 0,100% 0,100% 58%,62% 76%,0 100%)}}
 @keyframes hemR{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}100%{clip-path:polygon(0 0,100% 0,100% 100%,38% 76%,0 58%)}}
-.stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(ellipse 55% 70% at 50% 30%,#fff3 0,#0000 60%)}
+.stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(ellipse 55% 70% at 50% 30%,#ffd9a014 0,#0000 60%)}
 .play .stage::after{animation:spot 1.6s ease 1.6s forwards}@keyframes spot{to{opacity:1}}
 .play .rise { animation: rise 0.6s ease 1.2s backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -275,3 +275,7 @@ html.coaching, html.coaching body { overflow: hidden; overscroll-behavior: none;
 .stage img.flipin { animation: flipin .35s var(--ease); }
 @keyframes flipin { from { opacity: 0; transform: scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .stage img.flipin { animation: none; } }
+
+/* the look sits below the valance so the head always shows; a dark theatre frame around it */
+.stage{background:linear-gradient(180deg,#140607,#241310 30%,#2b1d17)}
+.stage > img{position:absolute;left:0;right:0;bottom:0;top:11.5%;width:100%;height:88.5%;object-fit:contain;object-position:50% 100%}
