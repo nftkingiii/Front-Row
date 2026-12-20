@@ -146,12 +146,12 @@ export function Fitting() {
     setResult({ view: null, look: l, preset });
   }
 
-  function nextLook() {
+  function nextLook(to = 1) {
     setResult(null);
     setChosen(null);
     nav(`/s/${slug}`.replace(/$/, ''), { replace: true });
     nav(`/s/${slug}/look/`, { replace: true });
-    setStep(1);
+    go(to);
   }
 
   function keep() {
@@ -161,7 +161,8 @@ export function Fitting() {
       ? { tryonId: `house-${look.id}`, lookId: look.id, n: look.n, name: look.name, resultUrl: presetImage(preset, 'front'), walkUrl: presetImage(preset, 'walk') }
       : { tryonId: view!.id, lookId: look.id, n: look.n, name: look.name, resultUrl: view!.resultUrl! };
     setKept((k) => [...k.filter((x) => x.tryonId !== entry.tryonId), entry]);
-    nextLook();
+    // back to the first card, so the guest can keep the model or change it
+    nextLook(0);
   }
 
   const pos = (i: number) => (i < step ? 'gone' : i === step ? 'front' : 'behind');
@@ -220,11 +221,12 @@ export function Fitting() {
               <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>
             {error?.step === 0 && <p className="err" role="alert">{error.message}</p>}
             <div className="pickrow">
-              <label className="btn primary file" aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
-                {selfie && !selfie.who ? 'Use a different photo' : 'Upload your own photo'}
+              {selfie && <button type="button" className="btn primary" onClick={() => go(chosen ? 2 : 1)}>Keep this model</button>}
+              <label className={selfie ? 'btn file' : 'btn primary file'} aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
+                {selfie ? 'Upload a new photo' : 'Upload your own photo'}
                 <input type="file" accept="image/*" disabled={!consent} onChange={(e) => { setPicker(false); pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
-              <button type="button" className="btn" aria-expanded={picker} aria-controls="aipick" onClick={() => setPicker((p) => !p)}>Pick an AI model</button>
+              <button type="button" className="btn" aria-expanded={picker} aria-controls="aipick" onClick={() => setPicker((p) => !p)}>{selfie ? 'Use another AI model' : 'Pick an AI model'}</button>
             </div>
             {picker && (
               <div className="aipick" id="aipick" role="group" aria-labelledby="aipick-h" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicker(false); } }}>
