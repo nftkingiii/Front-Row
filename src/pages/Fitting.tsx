@@ -39,6 +39,9 @@ export function Fitting() {
   const [walking, setWalking] = useState(false);
   const [kept, setKept] = useKept(slug);
   const [coach, setCoach] = useState<number | 'welcome' | null>(null);
+  const [picker, setPicker] = useState(false);
+  const advT = useRef<number | undefined>(undefined);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     let seen = true;
     try { seen = localStorage.getItem('fr-coached') === '1'; } catch { /* private mode */ }
@@ -57,7 +60,9 @@ export function Fitting() {
   }, [step]);
   if (missing) return <NotFound what="show" />;
 
-  const advance = (to: number) => setTimeout(() => setStep(to), reduced() ? 100 : 650);
+  // a short beat so the pick is seen before the card slides on
+  const advance = (to: number) => { window.clearTimeout(advT.current); advT.current = window.setTimeout(() => setStep(to), reduced() ? 100 : 800); };
+  const go = (to: number) => { window.clearTimeout(advT.current); setPicker(false); setStep(to); };
 
   function pickSelfie(file: File | undefined, who?: HouseModel) {
     if (!file) return;
@@ -68,6 +73,7 @@ export function Fitting() {
   }
 
   async function useHouseModel(who: HouseModel) {
+    setPicker(false);
     try {
       const blob = await (await fetch(houseModelImage(who))).blob();
       pickSelfie(new File([blob], `house-model-${who}.jpg`, { type: 'image/jpeg' }), who);
@@ -190,7 +196,21 @@ export function Fitting() {
           </section>
         </div>
 
-        <div className="stack" aria-live="polite">
+        <div
+          className="stack"
+          aria-live="polite"
+          onPointerDown={(e) => { if ((e.target as HTMLElement).closest('input,label,.aipick')) return; swipeStart.current = { x: e.clientX, y: e.clientY }; }}
+          onPointerCancel={() => { swipeStart.current = null; }}
+          onPointerUp={(e) => {
+            // swipe right (or drag on a laptop) to go back a card; left to go forward once that card is filled
+            const s0 = swipeStart.current; swipeStart.current = null;
+            if (!s0 || fitting) return;
+            const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+            if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
+            if (dx > 0 && step > 0) go(step - 1);
+            else if (dx < 0 && step < 2 && (step === 0 ? selfie : look)) go(step + 1);
+          }}
+        >
           <article className="card" {...cardProps(0)} aria-label="Step 1, your photo">
             <div className="cardhead"><h2>You</h2><span className="cardno">I</span></div>
             <div className="view">
@@ -199,19 +219,28 @@ export function Fitting() {
             <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>
             {error?.step === 0 && <p className="err" role="alert">{error.message}</p>}
-            <label className="btn primary file" aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
-              {selfie ? 'Use a different photo' : 'Add your photo'}
-              <input type="file" accept="image/*" disabled={!consent} onChange={(e) => { pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
-            <div className="row housemodels" role="group" aria-label="Or use one of our models">
-              <button type="button" className="btn" aria-pressed={selfie?.who === 'her'} aria-label="Use her, our female model" onClick={() => useHouseModel('her')}>Use her</button>
-              <button type="button" className="btn" aria-pressed={selfie?.who === 'him'} aria-label="Use him, our male model" onClick={() => useHouseModel('him')}>Use him</button>
+            <div className="pickrow">
+              <label className="btn primary file" aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
+                {selfie && !selfie.who ? 'Use a different photo' : 'Upload your own photo'}
+                <input type="file" accept="image/*" disabled={!consent} onChange={(e) => { setPicker(false); pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <button type="button" className="btn" aria-expanded={picker} aria-controls="aipick" onClick={() => setPicker((p) => !p)}>Pick an AI model</button>
             </div>
+            {picker && (
+              <div className="aipick" id="aipick" role="group" aria-labelledby="aipick-h" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicker(false); } }}>
+                <p className="aph" id="aipick-h">Pick an AI model</p>
+                <div className="aiopts">
+                  <button type="button" className="aiopt" autoFocus aria-pressed={selfie?.who === 'her'} aria-label="Female AI model" onClick={() => useHouseModel('her')}><img src={houseModelImage('her')} alt="" /><span>Female</span></button>
+                  <button type="button" className="aiopt" aria-pressed={selfie?.who === 'him'} aria-label="Male AI model" onClick={() => useHouseModel('him')}><img src={houseModelImage('him')} alt="" /><span>Male</span></button>
+                </div>
+                <button type="button" className="linkbtn" style={{ justifySelf: 'center' }} onClick={() => setPicker(false)}>Cancel</button>
+              </div>
+            )}
           </article>
 
           <article className="card" {...cardProps(1)} aria-label="Step 2, choose a look">
             <div className="cardhead"><h2>Look</h2><span className="cardno">II</span></div>
-            <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(0)}>Change your photo</button>
+            <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => go(0)}>&lsaquo; Change your photo</button>
             <div className="view">
               {look ? <><img src={look.imageUrl} alt={look.name} /><span className="picked">Look {pad(look.n)}</span></> : <p className="ph">Choose a look</p>}
             </div>
@@ -226,7 +255,7 @@ export function Fitting() {
 
           <article className="card" {...cardProps(2)} aria-label="Step 3, wear it">
             <div className="cardhead"><h2>Wear</h2><span className="cardno">III</span></div>
-            <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(1)}>Change the look</button>
+            <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => go(1)}>&lsaquo; Change the look</button>
             <div className="pair">
               <div>{selfie && <img src={selfie.url} alt={selfie.who ? 'Sample model' : 'Your photo'} />}</div>
               <span className="plus" aria-hidden="true">+</span>
@@ -385,8 +414,8 @@ function Runway({ kept, onClose }: { kept: Kept[]; onClose: () => void }) {
 }
 
 const COACH = [
-  { card: 0, text: 'Start with a photo of yourself, or use one of our models, her or him.' },
-  { card: 1, text: 'Then pick a look. Each card slides away once you choose.' },
+  { card: 0, text: 'Start with a model. Upload your own photo, or pick one of our AI models.' },
+  { card: 1, text: 'Then pick a look. Each card slides on once you choose. Swipe right to go back.' },
   { card: 2, text: 'Press Wear it. The curtain opens on the result.' },
   { card: -1, text: 'Keep the looks you love, then walk your own show.' },
 ];
