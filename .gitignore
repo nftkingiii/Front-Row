@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-server
+data
+.env
+.env.*
+!.env.example
+PROJECT_STATE.md
+HACK_EVENT_GATE.json
+*.log
