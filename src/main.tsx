@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import '@fontsource/bodoni-moda/400.css';
 import '@fontsource/bodoni-moda/400-italic.css';
+import '@fontsource/pinyon-script/400.css';
 import '@fontsource/geist/400.css';
 import '@fontsource/geist/500.css';
 import './styles.css';

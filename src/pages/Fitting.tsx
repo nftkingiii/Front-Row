@@ -36,6 +36,12 @@ export function Fitting() {
   const [reserving, setReserving] = useState<{ look: PublicLook; tryonId?: string } | null>(null);
   const [walking, setWalking] = useState(false);
   const [kept, setKept] = useKept(slug);
+  const [coach, setCoach] = useState<number | null>(null);
+  useEffect(() => {
+    let seen = true;
+    try { seen = localStorage.getItem('fr-coached') === '1'; } catch { /* private mode */ }
+    if (!seen) { const t = setTimeout(() => setCoach(0), reduced() ? 0 : 1400); return () => clearTimeout(t); }
+  }, []);
   const cards = useRef<(HTMLElement | null)[]>([]);
   const look = useMemo(() => show?.looks.find((l) => l.id === chosen) || null, [show, chosen]);
   usePageTitle(look ? `Try on ${look.name}` : show?.title || '');
@@ -133,20 +139,15 @@ export function Fitting() {
   });
 
   return (
-    <Chrome nav={<Link to={`/s/${slug}`}>All looks</Link>}>
+    <Chrome nav={<><button type="button" className="howbtn" onClick={() => { setStep(0); setCoach(0); }}>How it works</button><Link to={`/s/${slug}`}>All looks</Link></>}>
       <div className="fitting">
         <div className="side">
           <section className="intro">
-            <h1 className="display">Step into the look</h1>
-            <p className="lede">{show ? `${show.title} by ${show.designerName}. Add a photo of yourself, choose a look, and see it on you.` : ''}</p>
-            <ol className="steps">
-              {['You', 'The look', 'Wear'].map((s, i) => (
-                <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''}><span className="num">{['I', 'II', 'III'][i]}</span>{s}</li>
-              ))}
-            </ol>
+            <h1 className="display">Step into <span className="script ink">the look</span></h1>
+            {show && <p className="lede">{show.title}, {show.designerName}</p>}
           </section>
           <section className="myshow" aria-labelledby="myshow-h">
-            <div className="head"><h2 id="myshow-h">Your show</h2><span className="small muted">{kept.length} look{kept.length === 1 ? '' : 's'} kept</span></div>
+            <div className="head"><h2 id="myshow-h">Your show</h2><span className="small muted">{kept.length}</span></div>
             <ol className="kept">
               {kept.length ? kept.map((k) => (
                 <li key={k.tryonId}>
@@ -154,7 +155,7 @@ export function Fitting() {
                   Look {pad(k.n)}
                   <button className="x" aria-label={`Remove look ${pad(k.n)}`} onClick={() => setKept((all) => all.filter((x) => x.tryonId !== k.tryonId))}>×</button>
                 </li>
-              )) : <li className="none">Looks you keep line up here. Keep two or more to walk your own show.</li>}
+              )) : <li className="none">Keep two looks to walk your show.</li>}
             </ol>
             <button className="btn primary" disabled={kept.length < 2} onClick={() => setWalking(true)}>Walk the show</button>
           </section>
@@ -162,12 +163,12 @@ export function Fitting() {
 
         <div className="stack" aria-live="polite">
           <article className="card" {...cardProps(0)} aria-label="Step 1, your photo">
-            <div className="cardhead"><h2>You</h2><span className="cardno">01 / 03</span></div>
+            <div className="cardhead"><h2>You</h2><span className="cardno">I</span></div>
             <div className="view">
-              {selfie ? <><img src={selfie.url} alt="Your photo" /><span className="picked">Photo added</span></> : <p className="ph">A photo of you, head to knees, facing the camera</p>}
+              {selfie ? <><img src={selfie.url} alt="Your photo" /><span className="picked">Photo added</span></> : <p className="ph">Head to knees, facing the camera</p>}
             </div>
             <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>I am over 18 and agree to my photo being sent to Clothsy to make this preview. It is deleted from Front Row once the preview is made.</span></label>
+              <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>
             {error?.step === 0 && <p className="err" role="alert">{error.message}</p>}
             <label className="btn primary file" aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
               {selfie ? 'Use a different photo' : 'Add your photo'}
@@ -176,10 +177,10 @@ export function Fitting() {
           </article>
 
           <article className="card" {...cardProps(1)} aria-label="Step 2, choose a look">
-            <div className="cardhead"><h2>The look</h2><span className="cardno">02 / 03</span></div>
+            <div className="cardhead"><h2>Look</h2><span className="cardno">II</span></div>
             <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(0)}>Change your photo</button>
             <div className="view">
-              {look ? <><img src={look.imageUrl} alt={look.name} /><span className="picked">Look {pad(look.n)}</span></> : <p className="ph">Pick a look from the show</p>}
+              {look ? <><img src={look.imageUrl} alt={look.name} /><span className="picked">Look {pad(look.n)}</span></> : <p className="ph">Choose a look</p>}
             </div>
             <div className="rail" role="group" aria-label="Looks in this show">
               {show?.looks.map((l) => (
@@ -191,7 +192,7 @@ export function Fitting() {
           </article>
 
           <article className="card" {...cardProps(2)} aria-label="Step 3, wear it">
-            <div className="cardhead"><h2>Fitting</h2><span className="cardno">03 / 03</span></div>
+            <div className="cardhead"><h2>Wear</h2><span className="cardno">III</span></div>
             <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(1)}>Change the look</button>
             <div className="pair">
               <div>{selfie && <img src={selfie.url} alt="Your photo" />}</div>
@@ -200,14 +201,14 @@ export function Fitting() {
             </div>
             {error?.step === 2 && <p className="err" role="alert">{error.message}</p>}
             <button className="btn primary big" disabled={!selfie || !look || !consent || !!fitting} onClick={wear}>Wear it</button>
-            <p className="hint">{look ? `${look.name}${look.price ? `, ${look.price}` : ''}. ` : ''}The fitting takes about 20 seconds.</p>
+            {look && <p className="hint">{look.name}{look.price ? `, ${look.price}` : ''}</p>}
           </article>
         </div>
       </div>
 
       {fitting && (
         <div className="ov" role="dialog" aria-modal="true" aria-label="Your fitting is in progress">
-          <p className="ldk">Final fittings</p>
+          <p className="ldk"><span className="ink">Final fittings</span></p>
           <div className="ldbar" role="progressbar" aria-valuenow={fitting.pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${fitting.pct}%` }} /></div>
           <div className="ldrow">
             <p className="ldstep">{fitting.queue ? `${fitting.queue === 1 ? 'You are next' : `${fitting.queue - 1} guests ahead of you`}` : fitting.label}</p>
@@ -218,20 +219,24 @@ export function Fitting() {
 
       {result && <Reveal result={result} onKeep={keep} onAnother={nextLook} onReserve={() => setReserving({ look: result.look, tryonId: result.view.id })} />}
       {reserving && <Reserve slug={slug} {...reserving} onClose={() => setReserving(null)} />}
+      {coach != null && <Walkthrough at={coach} cards={cards.current} onNext={(i) => setCoach(i)} onEnd={() => { setCoach(null); try { localStorage.setItem('fr-coached', '1'); } catch { /* private mode */ } }} />}
       {walking && kept.length > 1 && <Runway kept={kept} onClose={() => setWalking(false)} />}
     </Chrome>
   );
 }
 
 function Reveal({ result, onKeep, onAnother, onReserve }: { result: { view: TryonView; look: PublicLook }; onKeep: () => void; onAnother: () => void; onReserve: () => void }) {
-  const [confetti, setConfetti] = useState<{ x: number; y: number; r: number; d: number; c: string }[]>([]);
+  const [fx, setFx] = useState<{ flashes: { l: number; t: number; d: number }[]; foil: { l: number; w: number; s: number; z: number; t: number; d: number }[] } | null>(null);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     first.current?.focus();
     if (reduced()) return;
-    const cols = ['var(--acc)', '#f3eee6', '#17130f', '#8a9dff'];
-    const t = setTimeout(() => setConfetti(Array.from({ length: 28 }, (_, i) => ({ x: (Math.random() * 2 - 1) * 40, y: -20 - Math.random() * 40, r: Math.random() * 720, d: Math.random() * 0.3, c: cols[i % 4] }))), 1350);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => setFx({
+      flashes: Array.from({ length: 9 }, (_, i) => ({ l: (i % 2 ? 92 : 8) + Math.random() * 8 - 4, t: 20 + Math.random() * 60, d: i * 0.13 + Math.random() * 0.08 })),
+      foil: Array.from({ length: 34 }, () => ({ l: Math.random() * 100, w: 5 + Math.random() * 6, s: Math.random() * 6 - 3, z: Math.random() * 180, t: 2.6 + Math.random() * 1.8, d: 0.2 + Math.random() * 0.9 })),
+    }), 1900);
+    const u = setTimeout(() => setFx(null), 7200);
+    return () => { clearTimeout(t); clearTimeout(u); };
   }, []);
   const { view, look } = result;
   return (
@@ -239,7 +244,7 @@ function Reveal({ result, onKeep, onAnother, onReserve }: { result: { view: Tryo
       <p className="rvnum rise" id="rv-h">Look {pad(look.n)}</p>
       <div className="stage">
         <img src={view.resultUrl!} alt={`AI-generated preview of you wearing ${look.name}`} />
-        <span className="valance" aria-hidden="true" /><span className="cur l" aria-hidden="true" /><span className="cur r" aria-hidden="true" />
+        <span className="valance" aria-hidden="true" /><span className="cur l" aria-hidden="true"><i /></span><span className="cur r" aria-hidden="true"><i /></span>
       </div>
       <p className="rvname rise">{look.name}{look.price ? `, ${look.price}` : ''}</p>
       <p className="cap rise">{view.demo ? 'Demo mode: no try-on was made, so this shows your photo with the look pinned beside it.' : 'AI-generated try-on. The real fit may differ.'}</p>
@@ -248,7 +253,10 @@ function Reveal({ result, onKeep, onAnother, onReserve }: { result: { view: Tryo
         <button className="btn" onClick={onKeep}>Add to my show</button>
         <button className="btn" onClick={onAnother}>Try another look</button>
       </div>
-      <div className="fx" aria-hidden="true">{confetti.map((c, i) => <i key={i} style={{ ['--x' as string]: `${c.x}vw`, ['--y' as string]: `${c.y}vh`, ['--r' as string]: `${c.r}deg`, ['--d' as string]: `${c.d}s`, background: c.c }} />)}</div>
+      {fx && <div className="fx go" aria-hidden="true">
+        {fx.flashes.map((f, i) => <span key={'f' + i} className="flash" style={{ left: `${f.l}vw`, top: `${f.t}vh`, ['--d' as string]: `${f.d}s` }} />)}
+        {fx.foil.map((f, i) => <i key={i} className="foil" style={{ left: `${f.l}vw`, ['--w' as string]: `${f.w}px`, ['--s' as string]: `${f.s}vw`, ['--z' as string]: `${f.z}deg`, ['--t' as string]: `${f.t}s`, ['--d' as string]: `${f.d}s` }} />)}
+      </div>}
     </div>
   );
 }
@@ -325,6 +333,46 @@ function Runway({ kept, onClose }: { kept: Kept[]; onClose: () => void }) {
             <button aria-label="Next look" onClick={() => go(1)}>›</button>
             <button ref={close} onClick={onClose}>Close show</button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const COACH = [
+  { card: 0, text: 'Start with a photo of yourself, head to knees.' },
+  { card: 1, text: 'Then pick a look. Each card slides away once you choose.' },
+  { card: 2, text: 'Press Wear it. The curtain opens on you in the look.' },
+  { card: -1, text: 'Keep the looks you love, then walk your own show.' },
+];
+
+function Walkthrough({ at, cards, onNext, onEnd }: { at: number; cards: (HTMLElement | null)[]; onNext: (i: number) => void; onEnd: () => void }) {
+  const [box, setBox] = useState<DOMRect | null>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const step = COACH[at];
+  useEffect(() => {
+    const el = step.card >= 0 ? cards[0]?.parentElement : document.querySelector('.myshow');
+    const place = () => el && setBox(el.getBoundingClientRect());
+    el?.scrollIntoView?.({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+    place();
+    const t = setTimeout(place, 400);
+    addEventListener('resize', place);
+    next.current?.focus();
+    return () => { clearTimeout(t); removeEventListener('resize', place); };
+  }, [at, step.card, cards]);
+  if (!box) return null;
+  const pad = 8, tw = Math.min(320, innerWidth - 32), wide = innerWidth >= 960 && box.left > tw + 40;
+  const left = wide ? box.left - tw - 28 : Math.min(Math.max(16, box.left), innerWidth - tw - 16);
+  const top = wide ? Math.max(16, box.top + 24) : box.bottom + 186 < innerHeight ? box.bottom + 16 : Math.max(16, box.top + 24);
+  return (
+    <div className="coach" role="dialog" aria-modal="true" aria-labelledby="coach-t" onKeyDown={(e) => e.key === 'Escape' && onEnd()}>
+      <div className="hole" style={{ left: box.left - pad, top: box.top - pad, width: box.width + pad * 2, height: box.height + pad * 2 }} />
+      <div className="tip" style={{ left, top, width: tw }}>
+        <p className="tipn">{['One', 'Two', 'Three', 'Four'][at]}</p>
+        <p className="tipt" id="coach-t">{step.text}</p>
+        <div className="row">
+          <button ref={next} className="btn primary" onClick={() => (at < COACH.length - 1 ? onNext(at + 1) : onEnd())}>{at < COACH.length - 1 ? 'Next' : 'Begin'}</button>
+          <button className="btn" onClick={onEnd}>Skip</button>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 :root {
+  --script: 'Pinyon Script', 'Snell Roundhand', cursive;
   color-scheme: light dark;
   --bg: light-dark(#f3eee6, #12110f);
   --ink: light-dark(#17130f, #efe8dd);
@@ -134,22 +135,49 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
 .rvname { margin: 0; font-size: 18px; }
 .stage { width: min(400px, 78vw, calc((100svh - 320px) * 0.75)); aspect-ratio: 3 / 4; position: relative; overflow: hidden; background: var(--well); }
 .stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cur { position: absolute; top: 0; bottom: 0; width: 50.5%; background: var(--acc); z-index: 2; }
-.cur.l { left: 0; }
-.cur.r { right: 0; }
-.cur::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 14px, #0002 14px 16px, #fff1 16px 18px); }
-.valance { position: absolute; left: 0; right: 0; top: 0; height: 22px; background: var(--acc); z-index: 3; box-shadow: 0 4px 10px #0003; }
-.play .cur.l { animation: cl 1.3s var(--ease) 0.3s forwards; }
-.play .cur.r { animation: cr 1.3s var(--ease) 0.3s forwards; }
-@keyframes cl { to { transform: translateX(-101%) scaleX(0.6); } }
-@keyframes cr { to { transform: translateX(101%) scaleX(0.6); } }
+/* velvet curtain: pleats are lit cylinders, grain from turbulence, panels gather toward the wings and lift at the hem */
+.stage{background:radial-gradient(ellipse 70% 55% at 50% 38%,light-dark(#fffaf2,#2a261f),var(--well) 75%)}
+.cur{position:absolute;top:0;bottom:-2%;width:52%;z-index:2;pointer-events:none;filter:drop-shadow(0 0 14px #0007)}
+.cur.l{left:0;transform-origin:0 0}.cur.r{right:0;transform-origin:100% 0}
+.cur i{position:absolute;inset:0;display:block;
+ background:
+  linear-gradient(180deg,#0009 0,#0000 18%,#0000 70%,#0007 100%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  repeating-linear-gradient(90deg,#06092a 0,#1b2b8f 6%,#4d63e0 10.5%,#2238b5 13%,#0d164f 18%,#06092a 20%);
+ background-blend-mode:normal,soft-light,normal}
+.cur.l i{border-bottom-right-radius:0 0}.cur.r i{border-bottom-left-radius:0 0}
+.valance{position:absolute;left:-2%;right:-2%;top:0;height:13%;z-index:3;pointer-events:none;
+ background:radial-gradient(60% 120% at 50% -10%,#3c52d6 0,#1b2b8f 45%,#070b33 100%) 0 0/25% 100%;
+ -webkit-mask:radial-gradient(60% 75% at 50% 0,#000 98%,#0000 100%) 0 0/25% 100%;mask:radial-gradient(60% 75% at 50% 0,#000 98%,#0000 100%) 0 0/25% 100%;
+ filter:drop-shadow(0 6px 6px #0008)}
+.valance::after{content:"";position:absolute;left:0;right:0;bottom:6%;height:8%;background:repeating-linear-gradient(90deg,#c9a24a 0 2px,#f3dc93 2px 3px,#8a6a22 3px 5px);opacity:.9}
+.play .cur.l{animation:openL 2.2s cubic-bezier(.65,0,.25,1) .25s forwards}
+.play .cur.r{animation:openR 2.2s cubic-bezier(.65,0,.25,1) .25s forwards}
+.play .cur.l i{animation:hemL 2.2s cubic-bezier(.65,0,.25,1) .25s forwards}
+.play .cur.r i{animation:hemR 2.2s cubic-bezier(.65,0,.25,1) .25s forwards}
+@keyframes openL{0%{transform:none}12%{transform:translateX(2%) scaleX(1.02)}100%{transform:scaleX(.2)}}
+@keyframes openR{0%{transform:none}12%{transform:translateX(-2%) scaleX(1.02)}100%{transform:scaleX(.2)}}
+@keyframes hemL{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}100%{clip-path:polygon(0 0,100% 0,100% 58%,62% 76%,0 100%)}}
+@keyframes hemR{0%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}100%{clip-path:polygon(0 0,100% 0,100% 100%,38% 76%,0 58%)}}
+.stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(ellipse 55% 70% at 50% 30%,#fff3 0,#0000 60%)}
+.play .stage::after{animation:spot 1.6s ease 1.6s forwards}@keyframes spot{to{opacity:1}}
 .play .rise { animation: rise 0.6s ease 1.2s backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 .cap { font-size: 13px; max-width: 400px; text-align: center; margin: 0; color: var(--mute); }
 .acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 560px; }
-.fx { position: fixed; left: 50%; top: 40%; pointer-events: none; z-index: 30; }
-.fx i { position: absolute; width: 7px; height: 11px; opacity: 0; border: 1px solid #0002; animation: conf 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--d) forwards; }
-@keyframes conf { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 70vh)) rotate(var(--r)); } }
+.fx{position:fixed;inset:0;pointer-events:none;z-index:30;perspective:600px;overflow:hidden}
+.fx .flash{position:absolute;width:38vmin;height:38vmin;margin:-19vmin;border-radius:50%;background:radial-gradient(circle,#fff 0,#fff9 12%,#fff0 60%);opacity:0;mix-blend-mode:screen}
+.fx.go .flash{animation:flash .5s ease-out var(--d) both}
+@keyframes flash{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.2)}}
+.fx .foil{position:absolute;top:-4vh;width:var(--w);height:calc(var(--w)*1.8);opacity:0;border-radius:1px;
+ background:linear-gradient(115deg,#7a5a17,#f7e3a3 38%,#c79a3a 52%,#fff6d6 64%,#8d6a1f);transform-style:preserve-3d}
+.fx.go .foil{animation:fall var(--t) cubic-bezier(.3,.1,.4,1) var(--d) forwards}
+.fx .foil::after{content:"";position:absolute;inset:0;background:#0000;animation:inherit}
+@keyframes fall{0%{opacity:1;transform:translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(var(--z))}
+ 25%{transform:translate3d(var(--s),25vh,0) rotateX(220deg) rotateY(90deg) rotateZ(var(--z))}
+ 50%{transform:translate3d(calc(var(--s)*-1),52vh,0) rotateX(440deg) rotateY(200deg) rotateZ(var(--z))}
+ 85%{opacity:1}
+ 100%{opacity:0;transform:translate3d(var(--s),104vh,0) rotateX(760deg) rotateY(360deg) rotateZ(var(--z))}}
 .sheet { width: min(440px, 100%); display: grid; gap: 14px; text-align: left; }
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; }
 .sizes button { min-width: 52px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--card); }
@@ -202,3 +230,26 @@ table.res th, table.res td { text-align: left; padding: 8px 6px; border-bottom: 
 @media (min-width: 960px) { .boardgrid { display: grid; grid-template-columns: 1fr 360px; gap: 32px; align-items: start; } }
 @media print { .top, .noprint { display: none !important; } body { background: #fff; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .cur, .valance { display: none; } }
+
+/* calligraphy lettering that writes itself in */
+.script, .brand { font-family: var(--script); font-weight: 400; font-style: normal; letter-spacing: 0; }
+.brand { font-size: 34px; line-height: 1; }
+.ink { display: inline-block; padding: 0 0.12em 0.1em 0; clip-path: inset(-20% 100% -20% 0); animation: write 1.6s cubic-bezier(0.55, 0.05, 0.3, 1) 0.15s forwards; }
+@keyframes write { to { clip-path: inset(-20% -5% -20% 0); } }
+.display .script { display: block; font-size: 1.18em; line-height: 0.9; color: var(--acc); }
+.card h2, .myshow h2, .ldk, .rvnum, .rwnum { font-family: var(--script); font-style: normal; font-weight: 400; }
+.card h2 { font-size: 46px; line-height: 1; }
+.myshow h2 { font-size: 44px; line-height: 1; }
+.ldk { font-size: clamp(56px, 10vw, 110px); }
+.rvnum { font-size: clamp(52px, 9vw, 92px); }
+.rwnum { font-size: clamp(46px, 8vw, 84px); }
+.cardno { font-family: var(--serif); font-style: italic; font-size: 20px; }
+.howbtn { background: none; border: 0; padding: 0; min-height: 44px; font-size: 13px; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; }
+/* first-visit walkthrough */
+.coach{position:fixed;inset:0;z-index:40}
+.coach .hole{position:absolute;box-shadow:0 0 0 200vmax #0b0d1fcc;outline:1px solid var(--acc);outline-offset:6px;transition:all .5s var(--ease)}
+.coach .tip{position:absolute;width:min(320px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);padding:18px;display:grid;gap:10px;transition:top .5s var(--ease),left .5s var(--ease);box-shadow:0 20px 50px -20px #000a}
+.tipn{margin:0;font-family:'Pinyon Script',cursive;font-size:38px;line-height:1;color:var(--acc)}
+.tipt{margin:0;font-size:16px}
+
+@media (prefers-reduced-motion: reduce) { .ink { clip-path: none; } }
