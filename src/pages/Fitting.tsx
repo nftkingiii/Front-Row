@@ -20,6 +20,8 @@ const STEPS = ['Pinning the hem', 'Pressing the seams', 'Checking the light', 'C
 interface Kept { tryonId: string; lookId: string; n: number; name: string; resultUrl: string; walkUrl?: string; demo?: boolean }
 interface Result { view: TryonView | null; look: PublicLook; preset?: PresetId }
 
+const took = (ms: number) => (ms < 60000 ? `${(ms / 1000).toFixed(1)} seconds` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
+
 function useKept(slug: string) {
   const key = `fr-kept-${slug}`;
   const [kept, setKept] = useState<Kept[]>(() => {
@@ -183,6 +185,8 @@ export function Fitting() {
     await preload;
     setFitting(null);
     setResult({ view: null, look: l, preset });
+    // only a count for the designer's board, so the guest never waits on it
+    api.houseTryon(slug, l.id).catch(() => {});
   }
 
   function nextLook(to = 1) {
@@ -377,7 +381,8 @@ function Reveal({ result, live, reserved, onKeep, onAnother, onReserve }: { resu
             {POSES.map((p) => <button type="button" key={p.id} aria-pressed={pose === p.id} onClick={() => setPose(p.id)}>{p.label}</button>)}
             <button type="button" aria-pressed={pose === 'back'} onClick={() => setPose(pose === 'back' ? 'front' : 'back')}>Back</button>
           </div>}
-          <p className="cap rise">{preset ? `AI-generated try-on, made ahead on our house model.${live ? ' Your own photo gets a live fitting.' : ''}` : view!.demo ? 'Demo mode: no try-on was made, so this shows your photo with the look pinned beside it.' : 'AI-generated try-on. The real fit may differ.'}</p>
+          {view && !view.demo && view.latencyMs != null && <p className="rvtime rise">Clothsy made this in {took(view.latencyMs)}</p>}
+          <p className="cap rise">{preset ? `AI-generated try-on, made ahead on our house model.${live ? ' Your own photo gets a live fitting.' : ''}` : view!.demo ? 'Demo mode: no try-on was made, so this shows your photo with the look pinned beside it. Live try-ons also show how long they took.' : 'AI-generated try-on. The real fit may differ.'}</p>
           <div className="acts rise">
             <button type="button" className="btn primary" disabled={reserved} onClick={onReserve}>{reserved ? 'Reserved' : 'Reserve this look'}</button>
             <button type="button" className="btn" onClick={onKeep}>Add to my show</button>

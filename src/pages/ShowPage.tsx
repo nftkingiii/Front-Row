@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { designerToken } from '../api';
 import { Chrome, usePageTitle } from '../ui/Chrome';
 import { LoadError } from '../ui/LoadError';
 import { useShow } from '../ui/useShow';
@@ -10,7 +11,7 @@ export function ShowPage() {
   usePageTitle(show?.title || '');
   if (missing) return <NotFound what="show" />;
   return (
-    <Chrome>
+    <Chrome nav={designerToken(slug) && <Link to={`/d/${slug}/board`}>Demand board</Link>}>
       <h1 className="display">{show?.title || '\u00a0'}</h1>
       <p className="lede">{show ? `${show.designerName}. Pick a look to see yourself in it.` : ''}</p>
       {failed && <LoadError message={failed} onRetry={load} />}

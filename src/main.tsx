@@ -8,6 +8,7 @@ import '@fontsource/geist/400.css';
 import '@fontsource/geist/500.css';
 import './styles.css';
 import { Home } from './pages/Home';
+import { OpenShow } from './pages/OpenShow';
 import { Studio } from './pages/Studio';
 import { Board } from './pages/Board';
 import { ShowPage } from './pages/ShowPage';
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/open" element={<OpenShow />} />
         <Route path="/d/:slug" element={<Studio />} />
         <Route path="/d/:slug/board" element={<Board />} />
         <Route path="/s/:slug" element={<ShowPage />} />

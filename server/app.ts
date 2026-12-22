@@ -12,7 +12,7 @@ import { Store, type Look, type Show, type Tryon } from './store.js';
 import { Events } from './events.js';
 import { FittingRoom } from './fittingRoom.js';
 import type { BoardView, PublicLook, PublicShow, TryonView } from '../shared/types.js';
-import { isPreset } from '../shared/presets.js';
+import { SAMPLE_LOOKS, isPreset } from '../shared/presets.js';
 
 const shortId = customAlphabet('abcdefghjkmnpqrstuvwxyz23456789', 10);
 const MAX_UPLOAD = 15 * 1024 * 1024;
@@ -66,6 +66,14 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
     return s;
   }
 
+  function openShow(title: string, designerName: string): Show {
+    const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'show';
+    const show: Show = { id: nanoid(), slug: `${base}-${shortId().slice(0, 4)}`, title, designerName, adminToken: nanoid(32), createdAt: new Date().toISOString() };
+    store.data.shows.push(show);
+    store.save();
+    return show;
+  }
+
   app.get('/api/health', (_req, res) => res.json({ ok: true, mode: cfg.mode, queue: room.queueLength }));
 
   // Designer: create a show.
@@ -73,9 +81,31 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
     const title = clean(req.body?.title, 80);
     const designerName = clean(req.body?.designerName, 80);
     if (!title || !designerName) return res.status(400).json({ code: 'MISSING_FIELDS', message: 'Add your name and the show title.' });
-    const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'show';
-    const show: Show = { id: nanoid(), slug: `${base}-${shortId().slice(0, 4)}`, title, designerName, adminToken: nanoid(32), createdAt: new Date().toISOString() };
-    store.data.shows.push(show);
+    const show = openShow(title, designerName);
+    res.status(201).json({ show: publicShow(show), adminToken: show.adminToken });
+  });
+
+  // Anyone: a show of their own with the sample looks already in it, so the app can be tried in one tap.
+  app.post('/api/sample-show', async (_req, res) => {
+    const from = ['dist/samples', 'public/samples'].map((d) => path.resolve(d)).find((d) => fs.existsSync(d));
+    const looks: Look[] = [];
+    try {
+      if (!from) throw new Error('The sample pictures are missing');
+      for (const l of SAMPLE_LOOKS) {
+        const id = shortId();
+        await fs.promises.copyFile(path.join(from, `garment-${l.id}.jpg`), path.join(store.dir, 'looks', `${id}.jpg`));
+        looks.push({
+          id, showId: '', n: looks.length + 1, name: l.name, price: l.price, sizes: ['S', 'M', 'L'],
+          file: `${id}.jpg`, preset: l.id, clothsyImageId: null, clothsyImageExpiresAt: null, createdAt: new Date().toISOString(),
+        });
+      }
+    } catch (e) {
+      console.error('sample show failed', e);
+      for (const l of looks) fs.rm(path.join(store.dir, 'looks', l.file), { force: true }, () => {});
+      return res.status(500).json({ code: 'SAMPLE_FAILED', message: 'The sample show could not open. Try again.' });
+    }
+    const show = openShow('The sample show', 'Front Row');
+    store.data.looks.push(...looks.map((l) => ({ ...l, showId: show.id })));
     store.save();
     res.status(201).json({ show: publicShow(show), adminToken: show.adminToken });
   });
@@ -157,6 +187,24 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
     res.status(202).json(tryonView(t));
   });
 
+  // Guest: one of our AI models wore a sample look. The picture is ready-made, so this only counts it for the designer.
+  app.post('/api/shows/:slug/house-tryons', express.json(), (req, res) => {
+    const s = getShow(req, res);
+    if (!s) return;
+    const look = store.look(clean(req.body?.lookId, 40));
+    if (!look || look.showId !== s.id) return res.status(404).json({ code: 'NOT_FOUND', message: 'That look is not in this show.' });
+    if (!look.preset) return res.status(400).json({ code: 'NOT_A_SAMPLE', message: 'Our models only have photos in the sample looks.' });
+    const at = new Date().toISOString();
+    const t: Tryon = {
+      id: shortId(), showId: s.id, lookId: look.id, status: 'success', clothsyId: null, resultFile: null, errorCode: null,
+      demo: false, house: true, createdAt: at, startedAt: null, finishedAt: at, latencyMs: null,
+    };
+    store.data.tryons.push(t);
+    store.save();
+    events.emit(s.id, 'tryon', { id: t.id, lookId: look.id, status: t.status });
+    res.status(201).json({ id: t.id });
+  });
+
   app.get('/api/tryons/:id', (req, res) => {
     const t = store.tryon(String(req.params.id));
     if (!t) return res.status(404).json({ code: 'NOT_FOUND', message: 'Try-on not found.' });
@@ -183,19 +231,21 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
   // Designer: the demand board.
   function board(s: Show): BoardView & { reservations: { id: string; lookName: string; size: string; name: string; contact: string; at: string }[] } {
     const looks = store.looksFor(s.id);
-    const tryons = store.data.tryons.filter((t) => t.showId === s.id);
+    const tried = store.data.tryons.filter((t) => t.showId === s.id && t.status === 'success');
     const res = store.data.reservations.filter((r) => r.showId === s.id);
-    const done = tryons.filter((t) => t.status === 'success' && t.latencyMs != null);
+    // Demo waits are made up, so once the show is live they stay out of the average.
+    const done = tried.filter((t) => t.latencyMs != null && t.demo === (cfg.mode === 'mock'));
     const name = (id: string) => looks.find((l) => l.id === id)?.name || 'Removed look';
     const recent = [
-      ...tryons.filter((t) => t.status === 'success').map((t) => ({ at: t.finishedAt || t.createdAt, kind: 'tryon' as const, lookName: name(t.lookId), detail: 'tried on' })),
+      ...tried.map((t) => ({ at: t.finishedAt || t.createdAt, kind: 'tryon' as const, lookName: name(t.lookId), detail: t.house ? 'tried on our AI model' : 'tried on' })),
       ...res.map((r) => ({ at: r.createdAt, kind: 'reservation' as const, lookName: name(r.lookId), detail: `reserved in ${r.size}` })),
     ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
     return {
       show: publicShow(s),
       mode: cfg.mode,
       totals: {
-        tryons: tryons.filter((t) => t.status === 'success').length,
+        tryons: tried.length,
+        house: tried.filter((t) => t.house).length,
         reservations: res.length,
         avgLatencyMs: done.length ? Math.round(done.reduce((a, t) => a + (t.latencyMs || 0), 0) / done.length) : null,
       },
@@ -203,7 +253,7 @@ export function createApp(cfg: Config, deps: { fetchImpl?: typeof fetch } = {}) 
         const lr = res.filter((r) => r.lookId === l.id);
         const sizes: Record<string, number> = {};
         for (const r of lr) sizes[r.size] = (sizes[r.size] || 0) + 1;
-        return { lookId: l.id, n: l.n, name: l.name, tryons: tryons.filter((t) => t.lookId === l.id && t.status === 'success').length, reservations: lr.length, sizes };
+        return { lookId: l.id, n: l.n, name: l.name, tryons: tried.filter((t) => t.lookId === l.id).length, reservations: lr.length, sizes };
       }),
       recent,
       reservations: res.slice().reverse().map((r) => ({ id: r.id, lookName: name(r.lookId), size: r.size, name: r.name, contact: r.contact, at: r.createdAt })),

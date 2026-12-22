@@ -1,20 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { SAMPLE_LOOKS } from '../../shared/presets';
 import { api, designerToken } from '../api';
 import { Chrome, usePageTitle } from '../ui/Chrome';
+import { CopyLink } from '../ui/CopyLink';
 import { LoadError } from '../ui/LoadError';
 import { useShow } from '../ui/useShow';
 import { NotFound } from './NotFound';
-
-const SAMPLE_LOOKS = [
-  { id: 'wrap', name: 'Woven wrap dress', price: '₦85,000' },
-  { id: 'tailor', name: 'Sculpted blazer, wide trousers', price: '₦120,000' },
-  { id: 'fringe', name: 'Fringe column gown', price: '₦150,000' },
-  { id: 'print', name: 'Printed crop top and maxi skirt', price: '₦70,000' },
-  { id: 'adire', name: 'Adire camp shirt, linen trousers', price: '₦55,000' },
-  { id: 'kaftan', name: 'Emerald senator kaftan', price: '₦95,000' },
-  { id: 'suit', name: 'Double-breasted brown suit', price: '₦180,000' },
-];
 
 export function Studio() {
   const { slug = '' } = useParams();
@@ -102,7 +94,7 @@ export function Studio() {
           </form>
           <div className="secret">
             <span className="small">Guest link, for screens and posts</span>
-            <code>{guestUrl}</code>
+            <CopyLink url={guestUrl} what="guest link" />
             <span className="small">Your private designer link. Save it somewhere safe.</span>
             <code>{secretUrl}</code>
           </div>

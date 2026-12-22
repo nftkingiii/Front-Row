@@ -28,12 +28,14 @@ const json = (body: unknown, headers: Record<string, string> = {}): RequestInit 
 export const api = {
   health: () => req<{ mode: 'live' | 'mock'; queue: number }>('/api/health'),
   createShow: (title: string, designerName: string) => req<{ show: PublicShow; adminToken: string }>('/api/shows', json({ title, designerName })),
+  sampleShow: () => req<{ show: PublicShow; adminToken: string }>('/api/sample-show', { method: 'POST' }),
   show: (slug: string) => req<PublicShow>(`/api/shows/${slug}`),
   addLook: (slug: string, token: string, fd: FormData) =>
     req<PublicLook>(`/api/shows/${slug}/looks`, { method: 'POST', body: fd, headers: { 'x-admin-token': token } }),
   removeLook: (slug: string, token: string, id: string) =>
     req<void>(`/api/shows/${slug}/looks/${id}`, { method: 'DELETE', headers: { 'x-admin-token': token } }),
   startTryon: (fd: FormData) => req<TryonView>('/api/tryons', { method: 'POST', body: fd }),
+  houseTryon: (slug: string, lookId: string) => req<{ id: string }>(`/api/shows/${slug}/house-tryons`, json({ lookId })),
   tryon: (id: string) => req<TryonView>(`/api/tryons/${id}`),
   reserve: (slug: string, body: { lookId: string; size: string; name: string; contact: string; tryonId?: string }) =>
     req<{ id: string }>(`/api/shows/${slug}/reservations`, json(body)),

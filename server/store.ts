@@ -35,6 +35,8 @@ export interface Tryon {
   resultFile: string | null; // relative to dataDir/results
   errorCode: string | null;
   demo: boolean;
+  /** One of our AI models in a sample look: a ready-made picture, no Clothsy call. */
+  house?: boolean;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;

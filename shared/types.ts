@@ -28,6 +28,7 @@ export interface TryonView {
   resultUrl: string | null;
   error: { code: string; message: string } | null;
   demo: boolean;
+  /** From the start of the Clothsy try-on to its picture. In demo mode this is a made-up wait, so never show it as a real time. */
   latencyMs: number | null;
 }
 
@@ -43,7 +44,8 @@ export interface BoardLook {
 export interface BoardView {
   show: PublicShow;
   mode: 'live' | 'mock';
-  totals: { tryons: number; reservations: number; avgLatencyMs: number | null };
+  /** `house` is how many of the try-ons were on our AI models. They use ready-made pictures, so they never count towards the average time. */
+  totals: { tryons: number; house: number; reservations: number; avgLatencyMs: number | null };
   looks: BoardLook[];
   recent: { at: string; kind: 'tryon' | 'reservation'; lookName: string; detail: string }[];
 }
