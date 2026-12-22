@@ -15,6 +15,17 @@ export const PRESETS = {
 
 export type PresetId = keyof typeof PRESETS;
 
+/** The looks in the sample show, and the ones a designer can load to try the studio. */
+export const SAMPLE_LOOKS: { id: PresetId; name: string; price: string }[] = [
+  { id: 'wrap', name: 'Woven wrap dress', price: '₦85,000' },
+  { id: 'tailor', name: 'Sculpted blazer, wide trousers', price: '₦120,000' },
+  { id: 'fringe', name: 'Fringe column gown', price: '₦150,000' },
+  { id: 'print', name: 'Printed crop top and maxi skirt', price: '₦70,000' },
+  { id: 'adire', name: 'Adire camp shirt, linen trousers', price: '₦55,000' },
+  { id: 'kaftan', name: 'Emerald senator kaftan', price: '₦95,000' },
+  { id: 'suit', name: 'Double-breasted brown suit', price: '₦180,000' },
+];
+
 export const isPreset = (x: unknown): x is PresetId =>
   typeof x === 'string' && Object.prototype.hasOwnProperty.call(PRESETS, x);
 

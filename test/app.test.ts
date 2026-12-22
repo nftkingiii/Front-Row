@@ -116,6 +116,69 @@ describe('Front Row in demo mode', () => {
   });
 });
 
+describe('the sample show', () => {
+  it('opens in one call with the seven looks, and each visitor gets their own', async () => {
+    const make = async () => {
+      const r = await fetch(`${srv.base}/api/sample-show`, { method: 'POST' });
+      expect(r.status).toBe(201);
+      return r.json();
+    };
+    const a = await make(), b = await make();
+    expect(a.show.slug).not.toBe(b.show.slug);
+    expect(a.adminToken).not.toBe(b.adminToken);
+    expect(a.show.looks.map((l: { n: number }) => l.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    for (const l of a.show.looks) {
+      expect(l.preset).toBeTruthy();
+      expect((await fetch(srv.base + l.imageUrl)).status).toBe(200);
+    }
+    // taking a look out of one leaves the other alone
+    const gone = await fetch(`${srv.base}/api/shows/${a.show.slug}/looks/${a.show.looks[0].id}`, { method: 'DELETE', headers: { 'x-admin-token': a.adminToken } });
+    expect(gone.status).toBe(204);
+    expect((await (await fetch(`${srv.base}/api/shows/${b.show.slug}`)).json()).looks).toHaveLength(7);
+    expect((await fetch(srv.base + b.show.looks[0].imageUrl)).status).toBe(200);
+  });
+
+  it('counts AI model try-ons for the designer without a time', async () => {
+    const { show, adminToken } = await (await fetch(`${srv.base}/api/sample-show`, { method: 'POST' })).json();
+    const wear = (s: string, id: string) => fetch(`${srv.base}/api/shows/${s}/house-tryons`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lookId: id }) });
+    expect((await wear(show.slug, show.looks[0].id)).status).toBe(201);
+    expect((await wear(show.slug, show.looks[0].id)).status).toBe(201);
+    expect((await wear(show.slug, lookId)).status).toBe(404); // another show's look
+    expect((await wear(slug, lookId)).status).toBe(400); // not one of the sample looks
+    const b = await (await fetch(`${srv.base}/api/shows/${show.slug}/board?token=${adminToken}`)).json();
+    expect(b.totals).toEqual({ tryons: 2, house: 2, reservations: 0, avgLatencyMs: null });
+    expect(b.looks[0].tryons).toBe(2);
+    expect(b.recent[0].detail).toBe('tried on our AI model');
+  });
+});
+
+describe('with a key', () => {
+  it('gives the guest a real time, and keeps old demo waits out of the average', async () => {
+    // a second Front Row in demo mode stands in for Clothsy, so no credit is spent
+    const fake = await startServer();
+    const live = await startServer({ CLOTHSY_API_KEY: 'mock-key', CLOTHSY_BASE_URL: `${fake.base}/mock-clothsy/api/v1` });
+    const { show, adminToken } = await (await fetch(`${live.base}/api/sample-show`, { method: 'POST' })).json();
+    const f = new FormData();
+    f.append('selfie', new Blob([new Uint8Array(await photo('person'))], { type: 'image/jpeg' }), 'me.jpg');
+    f.append('show', show.slug);
+    f.append('lookId', show.looks[0].id);
+    f.append('consent', 'true');
+    let v = await (await fetch(`${live.base}/api/tryons`, { method: 'POST', body: f })).json();
+    for (let i = 0; i < 80 && v.status !== 'success' && v.status !== 'failed'; i++) {
+      await wait(100);
+      v = await (await fetch(`${live.base}/api/tryons/${v.id}`)).json();
+    }
+    expect(v).toMatchObject({ status: 'success', demo: false });
+    expect(v.latencyMs).toBeGreaterThan(0);
+    const real = live.store.tryon(v.id)!;
+    live.store.data.tryons.push({ ...real, id: 'olddemo', demo: true, latencyMs: 999999 });
+    const b = await (await fetch(`${live.base}/api/shows/${show.slug}/board?token=${adminToken}`)).json();
+    expect(b.totals.avgLatencyMs).toBe(v.latencyMs);
+    await live.close();
+    await fake.close();
+  });
+});
+
 describe('the fitting room limit', () => {
   it('queues starts beyond the per-minute limit instead of failing', async () => {
     const s2 = await startServer({ CLOTHSY_STARTS_PER_MINUTE: '2' });

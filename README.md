@@ -13,13 +13,19 @@ npm test
 npm run build && npm start   # production, one server on $PORT
 ```
 
+## Pages
+
+- `/` is one screen with a **Try Front Row** button. It opens the fitting room on a ready-made sample show with seven looks. Each visitor gets their own copy, and the same one when they come back.
+- `/open` is where a designer opens a show of their own.
+- The studio has the guest link with a copy button, a QR code for each look, and the demand board. The board counts looks tried on our AI models beside guests' own try-ons.
+
 ## Sample looks and model
 
 The studio offers "Try it with seven sample looks" on an empty show: four womenswear and three menswear. The fitting room has two house models, Female and Male, for guests who'd rather not use a selfie. When a house model wears one of their own sample looks, the reveal shows ready-made photos with preset poses (standing, walking, posing) and the back, and spends no Clothsy try-on. A guest's own photo always gets a live try-on. All of these images are AI-generated (see `public/samples/README.md`).
 
 ## Clothsy key
 
-With no key the app runs in demo mode: every screen works, and try-ons return a clearly labelled stand-in image from a built-in copy of the Clothsy API, so no credits are spent.
+With no key the app runs in demo mode: every screen works, and try-ons return a clearly labelled stand-in image from a built-in copy of the Clothsy API, so no credits are spent. With a key, the result also shows how long Clothsy took. Demo mode never shows a time to guests, because its wait is made up.
 
 To go live, set the key on the server and restart. Nothing else changes.
 

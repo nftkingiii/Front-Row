@@ -41,9 +41,9 @@ export function Board() {
       <h1 className="display">{data.show.title}</h1>
       <p className="small muted">{live ? 'Live' : 'Reconnecting'}{data.mode === 'mock' ? ' · demo try-ons, no Clothsy credits used' : ''}</p>
       <div className="stats">
-        <div className="stat"><b>{data.totals.tryons}</b>try-ons</div>
+        <div className="stat"><b>{data.totals.tryons}</b>try-ons{data.totals.house > 0 && <span className="small muted">{data.totals.house} on our AI models</span>}</div>
         <div className="stat"><b>{data.totals.reservations}</b>reserved</div>
-        <div className="stat"><b>{data.totals.avgLatencyMs == null ? 'n/a' : `${(data.totals.avgLatencyMs / 1000).toFixed(1)}s`}</b>average fitting</div>
+        <div className="stat"><b>{data.totals.avgLatencyMs == null ? 'n/a' : `${(data.totals.avgLatencyMs / 1000).toFixed(1)}s`}</b>{data.mode === 'mock' ? 'average demo wait' : 'average fitting'}</div>
       </div>
       <div className="boardgrid">
         <ol className="demand" aria-label="Demand by look">
