@@ -61,13 +61,15 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
 .hero { flex: 1; display: flex; flex-direction: column; }
 .cut { flex: 1; margin: 0; display: flex; flex-direction: column; }
 .cut figcaption { padding: 6px clamp(16px, 4vw, 48px) 0; }
-.slices { flex: 1; min-height: min(240px, 34svh); position: relative; overflow: hidden; --s: 22px; --g: 3px; --k: var(--pi); --of: var(--pn); }
+.slices { flex: 1; min-height: min(240px, 34svh); position: relative; overflow: hidden; --s: 22px; --g: 3px; }
 /* each slice is a box wide enough for its slant, clipped to a leaning four-sided shape */
-.slice { --l: calc(2 * var(--s)); --rt: calc(100% - var(--g)); --rb: calc(100% - 2 * var(--s) - var(--g)); position: absolute; inset-block: 0; left: calc(var(--k) * 100% / var(--of) - var(--s)); width: calc(100% / var(--of) + 2 * var(--s)); container-type: size; background: var(--well); clip-path: polygon(var(--l) 0, var(--rt) 0, var(--rb) 100%, 0 100%); }
+.slice { --l: calc(2 * var(--s)); --rt: calc(100% - var(--g)); --rb: calc(100% - 2 * var(--s) - var(--g)); position: absolute; inset-block: 0; left: calc(var(--pat) * 100% - var(--s)); width: calc(var(--pw) * 100% + 2 * var(--s)); container-type: size; background: var(--well); clip-path: polygon(var(--l) 0, var(--rt) 0, var(--rb) 100%, 0 100%); }
 .slice img { position: absolute; left: calc(50% + var(--s) * 0.5); top: calc(var(--y) * 100%); height: max(calc(var(--zoom) * 100cqh), calc((50cqw + var(--s) * 0.5) / var(--reach))); width: auto; max-width: none; transform: translate(calc(var(--x) * -100%), calc(var(--top) * -100%)); display: block; animation: settle 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 @keyframes settle { from { scale: 1.05; opacity: 0; } }
 @media (max-width: 999.98px) {
   .slice.wideonly { display: none; }
+  /* on a tall phone a taller picture would push the heads past the sides of their slices */
+  .cut { max-height: 112vw; }
   .slice.pfirst { --l: 0px; }
   .slice.plast { --rt: 100%; --rb: 100%; }
 }
@@ -78,7 +80,8 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
 .heroacts .linkbtn { display: inline-flex; align-items: center; color: var(--ink); }
 .hero .err { margin-top: 10px; }
 @media (min-width: 1000px) {
-  .slices { --s: 46px; --g: 4px; --k: var(--i); --of: var(--n); }
+  .slices { --s: 46px; --g: 4px; }
+  .slice { left: calc(var(--at) * 100% - var(--s)); width: calc(var(--w) * 100% + 2 * var(--s)); }
   .slice.first { --l: 0px; }
   .slice.last { --rt: 100%; --rb: 100%; }
 }

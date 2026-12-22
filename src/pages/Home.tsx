@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
-import { HERO_IS_AI, HERO_PHOTOS, placeHero } from '../heroPhotos';
+import { HERO_IS_AI, HERO_PHOTOS, placeHero, slicesOf } from '../heroPhotos';
 import { Chrome, usePageTitle } from '../ui/Chrome';
 
 const SAMPLE_KEY = 'fr-sample-show';
@@ -71,20 +71,22 @@ export function Home() {
   );
 }
 
-/** Several photos cut into one wide picture: six slices on a laptop, three on a phone or tablet. */
+const LAPTOP = slicesOf(HERO_PHOTOS);
+const PHONE = slicesOf(HERO_PHOTOS.filter((p) => p.phone));
+
+/** Several photos cut into one wide picture: all of them on a laptop, three on a phone or tablet. */
 function SlantedCut() {
-  let phoneIndex = 0;
-  const onPhone = HERO_PHOTOS.filter((p) => p.phone).length;
   return (
     <figure className="cut">
-      <div className="slices" style={{ '--n': HERO_PHOTOS.length, '--pn': onPhone } as CSSProperties}>
-        {HERO_PHOTOS.map((p, i) => {
-          const { y, zoom, reach } = placeHero(p, i);
-          const pi = p.phone ? phoneIndex++ : -1;
-          const cls = ['slice', i === 0 && 'first', i === HERO_PHOTOS.length - 1 && 'last', !p.phone && 'wideonly', pi === 0 && 'pfirst', p.phone && pi === onPhone - 1 && 'plast'];
+      <div className="slices">
+        {LAPTOP.map(({ photo: p, start, share }, i) => {
+          const { zoom, reach } = placeHero(p);
+          const pi = PHONE.findIndex((s) => s.photo === p);
+          const phone = PHONE[pi];
+          const cls = ['slice', i === 0 && 'first', i === LAPTOP.length - 1 && 'last', !phone && 'wideonly', pi === 0 && 'pfirst', phone && pi === PHONE.length - 1 && 'plast'];
           return (
-            <span key={p.src} className={cls.filter(Boolean).join(' ')} style={{ '--i': i, '--pi': pi } as CSSProperties}>
-              <img src={p.src} alt="" loading={p.phone ? 'eager' : 'lazy'} style={{ '--x': p.x, '--top': p.top, '--y': y, '--zoom': zoom, '--reach': reach } as CSSProperties} />
+            <span key={p.src} className={cls.filter(Boolean).join(' ')} style={{ '--at': start, '--w': share, '--pat': phone?.start ?? 0, '--pw': phone?.share ?? 0 } as CSSProperties}>
+              <img src={p.src} alt="" loading={phone ? 'eager' : 'lazy'} style={{ '--x': p.x, '--top': p.top, '--y': p.at, '--zoom': zoom, '--reach': reach } as CSSProperties} />
             </span>
           );
         })}
