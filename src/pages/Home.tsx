@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { presetImage, type PresetId } from '../../shared/presets';
 import { api, ApiError } from '../api';
+import { HERO_IS_AI, HERO_PHOTOS, placeHero } from '../heroPhotos';
 import { Chrome, usePageTitle } from '../ui/Chrome';
 
-const OPENING: PresetId[] = ['wrap', 'print', 'kaftan'];
 const SAMPLE_KEY = 'fr-sample-show';
 
 export function Home() {
@@ -43,26 +42,54 @@ export function Home() {
     }
   }
 
+  // This page is dark in both themes, so the phone's browser bar follows it.
+  useEffect(() => {
+    const bar = document.createElement('meta');
+    bar.name = 'theme-color';
+    bar.content = '#12110f';
+    document.head.prepend(bar);
+    return () => bar.remove();
+  }, []);
+
   return (
     <Chrome>
       <section className="hero">
+        <SlantedCut />
         <div className="herotext">
           <h1 className="display">Every guest in the front row</h1>
-          <p className="lede">Scan a look as it walks, see yourself wearing it, and reserve it on the spot.</p>
-          <div className="heroacts">
-            <button type="button" className="btn primary big" disabled={busy} onClick={tryIt}>{busy ? 'Opening…' : 'Try Front Row'}</button>
-            <Link className="linkbtn" to="/open">Open your own show</Link>
+          <div>
+            <p className="lede">Scan a look as it walks, see yourself wearing it, and reserve it on the spot.</p>
+            <div className="heroacts">
+              <button type="button" className="btn primary big" disabled={busy} onClick={tryIt}>{busy ? 'Opening…' : 'Try Front Row'}</button>
+              <Link className="linkbtn" to="/open">Open your own show</Link>
+            </div>
+            {err && <p className="err" role="alert">{err}</p>}
           </div>
-          {err && <p className="err" role="alert">{err}</p>}
         </div>
-        <figure className="opening">
-          <div className="openstage">
-            {OPENING.map((id) => <img key={id} src={presetImage(id, 'walk')} width={480} height={640} alt="" />)}
-            <span className="valance" aria-hidden="true" /><span className="cur l" aria-hidden="true"><i /></span><span className="cur r" aria-hidden="true"><i /></span>
-          </div>
-          <figcaption className="small muted">AI-generated try-ons on our house models</figcaption>
-        </figure>
       </section>
     </Chrome>
+  );
+}
+
+/** Several photos cut into one wide picture: six slices on a laptop, three on a phone or tablet. */
+function SlantedCut() {
+  let phoneIndex = 0;
+  const onPhone = HERO_PHOTOS.filter((p) => p.phone).length;
+  return (
+    <figure className="cut">
+      <div className="slices" style={{ '--n': HERO_PHOTOS.length, '--pn': onPhone } as CSSProperties}>
+        {HERO_PHOTOS.map((p, i) => {
+          const { y, zoom, reach } = placeHero(p, i);
+          const pi = p.phone ? phoneIndex++ : -1;
+          const cls = ['slice', i === 0 && 'first', i === HERO_PHOTOS.length - 1 && 'last', !p.phone && 'wideonly', pi === 0 && 'pfirst', p.phone && pi === onPhone - 1 && 'plast'];
+          return (
+            <span key={p.src} className={cls.filter(Boolean).join(' ')} style={{ '--i': i, '--pi': pi } as CSSProperties}>
+              <img src={p.src} alt="" loading={p.phone ? 'eager' : 'lazy'} style={{ '--x': p.x, '--top': p.top, '--y': y, '--zoom': zoom, '--reach': reach } as CSSProperties} />
+            </span>
+          );
+        })}
+      </div>
+      {HERO_IS_AI && <figcaption className="small muted">AI-generated try-ons on our house models</figcaption>}
+    </figure>
   );
 }
