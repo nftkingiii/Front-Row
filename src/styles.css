@@ -62,7 +62,7 @@ h1, h2, h3, .serif { font-family: var(--serif); font-weight: 400; }
 .heroacts .btn { width: 100%; }
 .heroacts .linkbtn { display: inline-flex; align-items: center; }
 .opening { order: -1; flex: 1; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.openstage { flex: 1; min-height: 220px; position: relative; overflow: hidden; background: var(--well); }
+.openstage { flex: 1; min-height: min(220px, 26svh); position: relative; overflow: hidden; background: var(--well); }
 .openstage img { position: absolute; top: 0; left: 0; width: calc(100% / 3); height: 100%; object-fit: cover; object-position: 50% 0; display: block; }
 .openstage img:nth-of-type(2) { left: calc(100% / 3); }
 .openstage img:nth-of-type(3) { left: calc(200% / 3); }
