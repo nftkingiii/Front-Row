@@ -15,7 +15,7 @@ npm run build && npm start   # production, one server on $PORT
 
 ## Sample looks and model
 
-The studio offers "Try it with seven sample looks" on an empty show: four womenswear and three menswear. The fitting room has two house models, "Use her" and "Use him", for guests who'd rather not use a selfie. When a house model wears one of their own sample looks, the reveal shows ready-made photos with preset poses (standing, walking, posing) and the back, and spends no Clothsy try-on. A guest's own photo always gets a live try-on. All of these images are AI-generated (see `public/samples/README.md`).
+The studio offers "Try it with seven sample looks" on an empty show: four womenswear and three menswear. The fitting room has two house models, Female and Male, for guests who'd rather not use a selfie. When a house model wears one of their own sample looks, the reveal shows ready-made photos with preset poses (standing, walking, posing) and the back, and spends no Clothsy try-on. A guest's own photo always gets a live try-on. All of these images are AI-generated (see `public/samples/README.md`).
 
 ## Clothsy key
 
@@ -42,4 +42,4 @@ Vercel's serverless functions don't fit as is: they stop after each request, so 
 
 ## Privacy
 
-Guests must confirm they are over 18 and agree before their photo is sent. The photo is deleted from Front Row as soon as the try-on finishes, and every result carries the caption "AI-generated try-on. The real fit may differ."
+Guests must confirm they are over 18 and agree before their photo is sent. The photo is deleted from Front Row as soon as the try-on finishes, and every result carries a visible "AI-generated try-on" caption, in the reveal, the kept looks and the runway.

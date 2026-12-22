@@ -20,7 +20,7 @@ export function Chrome({ children, nav }: { children: ReactNode; nav?: ReactNode
         <Link to="/" className="brand">Front Row</Link>
         <nav>
           {nav}
-          {mode === 'mock' && <span className="demo-flag" title="No Clothsy key is set, so try-ons show a labelled demo image">Demo mode</span>}
+          {mode === 'mock' && <span className="demo-flag" title="No Clothsy key is set, so try-ons show a labelled demo image">Demo<span className="wide"> mode</span></span>}
         </nav>
       </header>
       <main className="wrap">{children}</main>

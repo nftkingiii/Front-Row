@@ -43,7 +43,7 @@ export function Board() {
       <div className="stats">
         <div className="stat"><b>{data.totals.tryons}</b>try-ons</div>
         <div className="stat"><b>{data.totals.reservations}</b>reserved</div>
-        <div className="stat"><b>{data.totals.avgLatencyMs == null ? '—' : `${(data.totals.avgLatencyMs / 1000).toFixed(1)}s`}</b>average fitting</div>
+        <div className="stat"><b>{data.totals.avgLatencyMs == null ? 'n/a' : `${(data.totals.avgLatencyMs / 1000).toFixed(1)}s`}</b>average fitting</div>
       </div>
       <div className="boardgrid">
         <ol className="demand" aria-label="Demand by look">
@@ -62,7 +62,7 @@ export function Board() {
         <aside>
           <h2>Just now</h2>
           <ul className="feed">
-            {data.recent.map((r, i) => <li key={r.at + i} className={i === 0 ? 'new' : ''}>{time(r.at)} · {r.kind === 'tryon' ? 'Tried' : 'Reserved'} {r.lookName}{r.detail ? `, ${r.detail}` : ''}</li>)}
+            {data.recent.map((r, i) => <li key={r.at + i} className={i === 0 ? 'new' : ''}>{time(r.at)} · {r.lookName}{r.detail ? `, ${r.detail}` : ''}</li>)}
             {!data.recent.length && <li className="muted">Nothing yet.</li>}
           </ul>
         </aside>
@@ -70,10 +70,10 @@ export function Board() {
       {data.reservations.length > 0 && (
         <section style={{ marginTop: 32 }}>
           <h2>Reservations</h2>
-          <table className="res">
+          <div className="resbox" tabIndex={0} role="region" aria-label="Reservations"><table className="res">
             <thead><tr><th>Look</th><th>Size</th><th>Name</th><th>Contact</th><th>Time</th></tr></thead>
             <tbody>{data.reservations.map((r) => <tr key={r.id}><td>{r.lookName}</td><td>{r.size}</td><td>{r.name}</td><td>{r.contact}</td><td>{time(r.at)}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </section>
       )}
     </Chrome>

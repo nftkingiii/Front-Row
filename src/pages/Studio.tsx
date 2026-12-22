@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { PublicShow } from '../../shared/types';
-import { api, ApiError, designerToken } from '../api';
+import { api, designerToken } from '../api';
 import { Chrome, usePageTitle } from '../ui/Chrome';
+import { LoadError } from '../ui/LoadError';
+import { useShow } from '../ui/useShow';
 import { NotFound } from './NotFound';
 
 const SAMPLE_LOOKS = [
@@ -18,15 +19,12 @@ const SAMPLE_LOOKS = [
 export function Studio() {
   const { slug = '' } = useParams();
   const token = designerToken(slug);
-  const [show, setShow] = useState<PublicShow | null>(null);
-  const [missing, setMissing] = useState(false);
+  const { show, missing, failed, load } = useShow(slug);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [preview, setPreview] = useState('');
   usePageTitle(show ? `${show.title} studio` : 'Studio');
 
-  const load = () => api.show(slug).then(setShow).catch((e) => e instanceof ApiError && e.status === 404 && setMissing(true));
-  useEffect(() => { load(); }, [slug]);
   if (missing) return <NotFound what="show" />;
 
   const guestUrl = `${location.origin}/s/${slug}`;
@@ -79,8 +77,9 @@ export function Studio() {
 
   return (
     <Chrome nav={<><Link to={`/s/${slug}`}>Guest view</Link><Link to={`/d/${slug}/board`}>Demand board</Link></>}>
-      <h1 className="display">{show?.title || '…'}</h1>
-      <p className="lede">{show?.designerName}. Add each look as it will walk, then print the QR cards.</p>
+      <h1 className="display">{show?.title || '\u00a0'}</h1>
+      <p className="lede">{show ? `${show.designerName}. ` : ''}Add each look as it will walk, then print the QR cards.</p>
+      {failed && <LoadError message={failed} onRetry={load} />}
       {!token && <p className="err" role="alert">This browser does not have your designer link, so you can look but not change anything.</p>}
       <div className="studio">
         <div className="panel noprint">
@@ -88,7 +87,7 @@ export function Studio() {
             <h2>Add a look</h2>
             <label className="btn file">
               {preview ? 'Change photo' : 'Choose the look photo'}
-              <input type="file" name="image" accept="image/*" required onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : ''); }} />
+              <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : ''); }} />
             </label>
             {preview && <img src={preview} alt="The look photo you chose" style={{ width: 140, aspectRatio: '3/4', objectFit: 'cover' }} />}
             <p className="hint">A clear photo of the garment on a model or a hanger, front on, in good light. Use photos you own the rights to.</p>

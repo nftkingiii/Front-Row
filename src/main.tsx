@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/d/:slug" element={<Studio />} />
         <Route path="/d/:slug/board" element={<Board />} />
         <Route path="/s/:slug" element={<ShowPage />} />
-        <Route path="/s/:slug/look/:lookId" element={<Fitting />} />
+        <Route path="/s/:slug/look/:lookId?" element={<Fitting />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>

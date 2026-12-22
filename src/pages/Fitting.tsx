@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { PublicLook, PublicShow, TryonView } from '../../shared/types';
+import type { PublicLook, TryonView } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Chrome, useMode, usePageTitle } from '../ui/Chrome';
+import { LoadError } from '../ui/LoadError';
+import { useDialog } from '../ui/useDialog';
+import { useShow } from '../ui/useShow';
 import { NotFound } from './NotFound';
 import { POSES, PRESETS, houseModelImage, presetImage, type HouseModel, type Pose, type PresetId } from '../../shared/presets';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CARDS = ['Step 1, your photo', 'Step 2, choose a look', 'Step 3, wear it'];
+const PHOTO_TYPES = 'image/jpeg,image/png,image/webp';
+const AI_CAPTION = 'AI-generated try-on';
+const DEMO_CAPTION = 'Demo picture, no try-on was made';
 const STEPS = ['Pinning the hem', 'Pressing the seams', 'Checking the light', 'Curtain up'];
 
-interface Kept { tryonId: string; lookId: string; n: number; name: string; resultUrl: string; walkUrl?: string }
+interface Kept { tryonId: string; lookId: string; n: number; name: string; resultUrl: string; walkUrl?: string; demo?: boolean }
 interface Result { view: TryonView | null; look: PublicLook; preset?: PresetId }
 
 function useKept(slug: string) {
@@ -26,16 +33,19 @@ export function Fitting() {
   const { slug = '', lookId = '' } = useParams();
   const nav = useNavigate();
   const mode = useMode();
-  const [show, setShow] = useState<PublicShow | null>(null);
-  const [missing, setMissing] = useState(false);
+  const { show, missing, failed, load } = useShow(slug);
   const [selfie, setSelfie] = useState<{ file: File; url: string; who?: HouseModel } | null>(null);
   const [consent, setConsent] = useState(false);
+  const [askConsent, setAskConsent] = useState(false);
+  const consentBox = useRef<HTMLInputElement>(null);
+  const pickerBtn = useRef<HTMLButtonElement>(null);
   const [chosen, setChosen] = useState<string | null>(lookId || null);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<{ step: number; message: string } | null>(null);
   const [fitting, setFitting] = useState<{ pct: number; label: string; queue: number | null } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [reserving, setReserving] = useState<{ look: PublicLook; tryonId?: string } | null>(null);
+  const [reserved, setReserved] = useState<string[]>([]);
   const [walking, setWalking] = useState(false);
   const [kept, setKept] = useKept(slug);
   const [coach, setCoach] = useState<number | 'welcome' | null>(null);
@@ -51,13 +61,20 @@ export function Fitting() {
   const look = useMemo(() => show?.looks.find((l) => l.id === chosen) || null, [show, chosen]);
   usePageTitle(look ? `Try on ${look.name}` : show?.title || '');
 
+  // Move focus with the cards, but not on first load, when nothing has moved yet.
+  const lastStep = useRef(step);
   useEffect(() => {
-    api.show(slug).then(setShow).catch((e) => e instanceof ApiError && e.status === 404 && setMissing(true));
-  }, [slug]);
-  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
     const h = cards.current[step]?.querySelector('h2') as HTMLElement | null;
-    if (h) { h.tabIndex = -1; setTimeout(() => h.focus({ preventScroll: true }), reduced() ? 0 : 700); }
+    if (!h) return;
+    h.tabIndex = -1;
+    const t = setTimeout(() => h.focus({ preventScroll: true }), reduced() ? 0 : 700);
+    return () => clearTimeout(t);
   }, [step]);
+  // A house model only has photos in the looks made for them, so the other model's sample looks step aside.
+  const suits = (l: PublicLook, who?: HouseModel) => !who || !l.preset || PRESETS[l.preset] === who;
+  const rail = show?.looks.filter((l) => suits(l, selfie?.who)) || [];
   if (missing) return <NotFound what="show" />;
 
   // a short beat so the pick is seen before the card slides on
@@ -69,7 +86,21 @@ export function Fitting() {
     if (selfie) URL.revokeObjectURL(selfie.url);
     setSelfie({ file, url: URL.createObjectURL(file), who });
     setError(null);
-    advance(chosen ? 2 : 1);
+    const ready = !!look && suits(look, who);
+    if (look && !ready) setChosen(null);
+    advance(ready ? 2 : 1);
+  }
+
+  function needConsent() {
+    setPicker(false);
+    setAskConsent(true);
+    setError({ step: 0, message: 'Tick the box first, so we can use your photo.' });
+    requestAnimationFrame(() => consentBox.current?.focus());
+  }
+
+  function closePicker() {
+    setPicker(false);
+    pickerBtn.current?.focus();
   }
 
   async function useHouseModel(who: HouseModel) {
@@ -103,9 +134,17 @@ export function Fitting() {
     const expected = mode === 'live' ? 22000 : 8000;
     try {
       let view = await api.startTryon(fd);
+      let drops = 0;
       while (view.status === 'queued' || view.status === 'running') {
         await new Promise((r) => setTimeout(r, 1200));
-        view = await api.tryon(view.id);
+        try {
+          view = await api.tryon(view.id);
+          drops = 0;
+        } catch (e) {
+          // venue wifi drops for a moment: keep the fitting going instead of losing it
+          if ((e as ApiError).code !== 'NETWORK' || ++drops > 8) throw e;
+          continue;
+        }
         const running = view.status === 'running';
         const e = (Date.now() - t0) / expected;
         const pct = Math.min(94, Math.round(100 * (1 - Math.exp(-2.2 * e))));
@@ -149,8 +188,7 @@ export function Fitting() {
   function nextLook(to = 1) {
     setResult(null);
     setChosen(null);
-    nav(`/s/${slug}`.replace(/$/, ''), { replace: true });
-    nav(`/s/${slug}/look/`, { replace: true });
+    nav(`/s/${slug}/look`, { replace: true });
     go(to);
   }
 
@@ -159,17 +197,20 @@ export function Fitting() {
     const { view, look, preset } = result;
     const entry: Kept = preset
       ? { tryonId: `house-${look.id}`, lookId: look.id, n: look.n, name: look.name, resultUrl: presetImage(preset, 'front'), walkUrl: presetImage(preset, 'walk') }
-      : { tryonId: view!.id, lookId: look.id, n: look.n, name: look.name, resultUrl: view!.resultUrl! };
+      : { tryonId: view!.id, lookId: look.id, n: look.n, name: look.name, resultUrl: view!.resultUrl!, demo: view!.demo };
     setKept((k) => [...k.filter((x) => x.tryonId !== entry.tryonId), entry]);
     // back to the first card, so the guest can keep the model or change it
     nextLook(0);
   }
 
+  const showConsent = !selfie?.who || askConsent;
   const pos = (i: number) => (i < step ? 'gone' : i === step ? 'front' : 'behind');
   const cardProps = (i: number) => ({
     ref: (el: HTMLElement | null) => { cards.current[i] = el; },
     'data-pos': pos(i),
     style: { ['--d' as string]: Math.max(0, i - step), zIndex: 10 - i },
+    role: 'group',
+    'aria-label': CARDS[i],
     inert: i !== step,
     'aria-hidden': i !== step,
   });
@@ -181,26 +222,28 @@ export function Fitting() {
           <section className="intro">
             <h1 className="display">Step into <span className="script ink">the look</span></h1>
             {show && <p className="lede">{show.title}, {show.designerName}</p>}
+            {failed && <LoadError message={failed} onRetry={load} />}
           </section>
           <section className="myshow" aria-labelledby="myshow-h">
             <div className="head"><h2 id="myshow-h">Your show</h2><span className="small muted">{kept.length}</span></div>
             <ol className="kept">
               {kept.length ? kept.map((k) => (
                 <li key={k.tryonId}>
-                  <img src={k.resultUrl} alt={`AI-generated try-on, ${k.name}`} />
+                  <img src={k.resultUrl} alt={`${k.demo ? DEMO_CAPTION : AI_CAPTION}, ${k.name}`} />
                   Look {pad(k.n)}
                   <button className="x" aria-label={`Remove look ${pad(k.n)}`} onClick={() => setKept((all) => all.filter((x) => x.tryonId !== k.tryonId))}>×</button>
                 </li>
               )) : <li className="none">Keep two looks to walk your show.</li>}
             </ol>
+            {kept.length > 0 && <p className="keptcap">{kept.every((k) => k.demo) ? 'Demo pictures, no try-ons were made' : 'AI-generated try-ons'}</p>}
             <button className="btn primary" disabled={kept.length < 2} onClick={() => setWalking(true)}>Walk the show</button>
           </section>
         </div>
 
         <div
           className="stack"
-          aria-live="polite"
-          onPointerDown={(e) => { if ((e.target as HTMLElement).closest('input,label,.aipick')) return; swipeStart.current = { x: e.clientX, y: e.clientY }; }}
+          onDragStart={(e) => e.preventDefault()}
+          onPointerDown={(e) => { if ((e.target as HTMLElement).closest('input,.check,.aipick')) return; swipeStart.current = { x: e.clientX, y: e.clientY }; }}
           onPointerCancel={() => { swipeStart.current = null; }}
           onPointerUp={(e) => {
             // swipe right (or drag on a laptop) to go back a card; left to go forward once that card is filled
@@ -212,42 +255,43 @@ export function Fitting() {
             else if (dx < 0 && step < 2 && (step === 0 ? selfie : look)) go(step + 1);
           }}
         >
-          <article className="card" {...cardProps(0)} aria-label="Step 1, your photo">
+          <article className="card" {...cardProps(0)}>
             <div className="cardhead"><h2>You</h2><span className="cardno">I</span></div>
             <div className="view">
-              {selfie ? <><img src={selfie.url} alt={selfie.who ? 'Sample model' : 'Your photo'} /><span className="picked">{selfie.who ? 'Our model' : 'Photo added'}</span></> : <p className="ph">Head to knees, facing the camera</p>}
+              {selfie ? <><img src={selfie.url} alt={selfie.who ? 'Sample model' : 'Your photo'} /><span className="picked">{selfie.who ? 'Our model' : 'Photo added'}</span></> : <p className="ph">Stand back so we see you from head to knees, facing the camera</p>}
             </div>
-            <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>
+            {showConsent && <label className="check"><input ref={consentBox} type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError(null); }} />
+              <span>I'm over 18 and agree to my photo being sent to Clothsy for this preview. Front Row deletes it afterwards.</span></label>}
             {error?.step === 0 && <p className="err" role="alert">{error.message}</p>}
-            <div className="pickrow">
-              {selfie && <button type="button" className="btn primary" onClick={() => go(chosen ? 2 : 1)}>Keep this model</button>}
-              <label className={selfie ? 'btn file' : 'btn primary file'} aria-disabled={!consent} style={consent ? undefined : { opacity: 0.4, pointerEvents: 'none' }}>
+            <div className={selfie ? 'pickrow has' : 'pickrow'}>
+              {selfie && <button type="button" className="btn primary" onClick={() => go(look ? 2 : 1)}>Keep this model</button>}
+              {!consent && <button type="button" className={selfie ? 'btn' : 'btn primary'} onClick={needConsent}>{selfie ? 'Upload a new photo' : 'Upload your own photo'}</button>}
+              {consent && <label className={selfie ? 'btn file' : 'btn primary file'}>
                 {selfie ? 'Upload a new photo' : 'Upload your own photo'}
-                <input type="file" accept="image/*" disabled={!consent} onChange={(e) => { setPicker(false); pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
-              </label>
-              <button type="button" className="btn" aria-expanded={picker} aria-controls="aipick" onClick={() => setPicker((p) => !p)}>{selfie ? 'Use another AI model' : 'Pick an AI model'}</button>
+                <input type="file" accept={PHOTO_TYPES} onChange={(e) => { setPicker(false); pickSelfie(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>}
+              <button ref={pickerBtn} type="button" className="btn" aria-expanded={picker} aria-controls="aipick" onClick={() => setPicker((p) => !p)}>{selfie ? 'Use another AI model' : 'Pick an AI model'}</button>
             </div>
             {picker && (
-              <div className="aipick" id="aipick" role="group" aria-labelledby="aipick-h" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicker(false); } }}>
+              <div className="aipick" id="aipick" role="group" aria-labelledby="aipick-h" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }}>
                 <p className="aph" id="aipick-h">Pick an AI model</p>
                 <div className="aiopts">
                   <button type="button" className="aiopt" autoFocus aria-pressed={selfie?.who === 'her'} aria-label="Female AI model" onClick={() => useHouseModel('her')}><img src={houseModelImage('her')} alt="" /><span>Female</span></button>
                   <button type="button" className="aiopt" aria-pressed={selfie?.who === 'him'} aria-label="Male AI model" onClick={() => useHouseModel('him')}><img src={houseModelImage('him')} alt="" /><span>Male</span></button>
                 </div>
-                <button type="button" className="linkbtn" style={{ justifySelf: 'center' }} onClick={() => setPicker(false)}>Cancel</button>
+                <button type="button" className="linkbtn" style={{ justifySelf: 'center' }} onClick={closePicker}>Cancel</button>
               </div>
             )}
           </article>
 
-          <article className="card" {...cardProps(1)} aria-label="Step 2, choose a look">
+          <article className="card" {...cardProps(1)}>
             <div className="cardhead"><h2>Look</h2><span className="cardno">II</span></div>
             <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => go(0)}>&lsaquo; Change your photo</button>
             <div className="view">
-              {look ? <><img src={look.imageUrl} alt={look.name} /><span className="picked">Look {pad(look.n)}</span></> : <p className="ph">Choose a look</p>}
+              {look ? <><img src={look.imageUrl} alt={look.name} /><span className="picked">Look {pad(look.n)}</span></> : <p className="ph">{show && !show.looks.length ? 'The looks for this show are not up yet.' : 'Choose a look'}</p>}
             </div>
             <div className="rail" role="group" aria-label="Looks in this show">
-              {show?.looks.map((l) => (
+              {rail.map((l) => (
                 <button key={l.id} aria-pressed={l.id === chosen} onClick={() => pickLook(l.id)} aria-label={`Look ${l.n}, ${l.name}`}>
                   <img src={l.imageUrl} alt="" loading="lazy" /><span>Look {pad(l.n)}</span>
                 </button>
@@ -255,7 +299,7 @@ export function Fitting() {
             </div>
           </article>
 
-          <article className="card" {...cardProps(2)} aria-label="Step 3, wear it">
+          <article className="card" {...cardProps(2)}>
             <div className="cardhead"><h2>Wear</h2><span className="cardno">III</span></div>
             <button className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => go(1)}>&lsaquo; Change the look</button>
             <div className="pair">
@@ -264,25 +308,17 @@ export function Fitting() {
               <div>{look && <img src={look.imageUrl} alt={look.name} />}</div>
             </div>
             {error?.step === 2 && <p className="err" role="alert">{error.message}</p>}
+            {selfie && !selfie.who && !consent && <p className="err">Tick the box on your photo card to go on.</p>}
             <button className="btn primary big" disabled={!selfie || !look || !(consent || selfie.who) || !!fitting} onClick={wear}>Wear it</button>
             {look && <p className="hint">{look.name}{look.price ? `, ${look.price}` : ''}</p>}
           </article>
         </div>
       </div>
 
-      {fitting && (
-        <div className="ov" role="dialog" aria-modal="true" aria-label="Your fitting is in progress">
-          <p className="ldk"><span className="ink">Final fittings</span></p>
-          <div className="ldbar" role="progressbar" aria-valuenow={fitting.pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${fitting.pct}%` }} /></div>
-          <div className="ldrow">
-            <p className="ldstep">{fitting.queue ? `${fitting.queue === 1 ? 'You are next' : `${fitting.queue - 1} guests ahead of you`}` : fitting.label}</p>
-            <span className="ldpct">{fitting.pct}%</span>
-          </div>
-        </div>
-      )}
+      {fitting && <Loading {...fitting} />}
 
-      {result && <Reveal result={result} onKeep={keep} onAnother={nextLook} onReserve={() => setReserving({ look: result.look, tryonId: result.view?.id })} />}
-      {reserving && <Reserve slug={slug} {...reserving} onClose={() => setReserving(null)} />}
+      {result && <Reveal result={result} live={mode === 'live'} reserved={reserved.includes(result.look.id)} onKeep={keep} onAnother={() => nextLook()} onReserve={() => setReserving({ look: result.look, tryonId: result.view?.id })} />}
+      {reserving && <Reserve slug={slug} {...reserving} onDone={() => setReserved((ids) => [...ids, reserving.look.id])} onClose={() => setReserving(null)} />}
       {coach != null && <Walkthrough at={coach} cards={cards.current} onNext={(i) => setCoach(i)} onEnd={() => {
         setCoach(null);
         try { localStorage.setItem('fr-coached', '1'); } catch { /* private mode */ }
@@ -293,12 +329,26 @@ export function Fitting() {
   );
 }
 
-function Reveal({ result, onKeep, onAnother, onReserve }: { result: Result; onKeep: () => void; onAnother: () => void; onReserve: () => void }) {
+function Loading({ pct, label, queue }: { pct: number; label: string; queue: number | null }) {
+  const box = useDialog<HTMLDivElement>();
+  const ahead = queue === 1 ? 'You are next' : queue === 2 ? '1 guest ahead of you' : queue ? `${queue - 1} guests ahead of you` : label;
+  return (
+    <div ref={box} tabIndex={-1} className="ov" role="dialog" aria-modal="true" aria-label="Your fitting is in progress">
+      <p className="ldk"><span className="ink">Final fittings</span></p>
+      <div className="ldbar" role="progressbar" aria-label="Fitting progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
+      <div className="ldrow">
+        <p className="ldstep" role="status">{ahead}</p>
+        <span className="ldpct" aria-hidden="true">{pct}%</span>
+      </div>
+    </div>
+  );
+}
+
+function Reveal({ result, live, reserved, onKeep, onAnother, onReserve }: { result: Result; live: boolean; reserved: boolean; onKeep: () => void; onAnother: () => void; onReserve: () => void }) {
   const [pose, setPose] = useState<Pose>('front');
   const [fx, setFx] = useState<{ flashes: { l: number; t: number; d: number }[]; foil: { l: number; w: number; s: number; z: number; t: number; d: number }[] } | null>(null);
-  const first = useRef<HTMLButtonElement>(null);
+  const box = useDialog<HTMLDivElement>();
   useEffect(() => {
-    first.current?.focus();
     if (reduced()) return;
     const t = setTimeout(() => setFx({
       flashes: Array.from({ length: 9 }, (_, i) => ({ l: (i % 2 ? 92 : 8) + Math.random() * 8 - 4, t: 20 + Math.random() * 60, d: i * 0.13 + Math.random() * 0.08 })),
@@ -310,24 +360,30 @@ function Reveal({ result, onKeep, onAnother, onReserve }: { result: Result; onKe
   const { view, look, preset } = result;
   const poseAlt = { front: '', walk: ', walking', turn: ', posing', back: ', back view' }[pose];
   return (
-    <div className="ov play" role="dialog" aria-modal="true" aria-labelledby="rv-h" onKeyDown={(e) => e.key === 'Escape' && onAnother()}>
-      <p className="rvnum rise" id="rv-h">Look {pad(look.n)}</p>
-      <div className="stage">
-        {preset
-          ? <img key={pose} className="flipin" src={presetImage(preset, pose)} alt={`AI-generated try-on: our model wearing ${look.name}${poseAlt}`} />
-          : <img src={view!.resultUrl!} alt={`AI-generated preview of you wearing ${look.name}`} />}
-        <span className="valance" aria-hidden="true" /><span className="cur l" aria-hidden="true"><i /></span><span className="cur r" aria-hidden="true"><i /></span>
-      </div>
-      <p className="rvname rise">{look.name}{look.price ? `, ${look.price}` : ''}</p>
-      <p className="cap rise">{preset ? 'AI-generated preview of our house model, made ahead. Your own photo gets a live try-on.' : view!.demo ? 'Demo mode: no try-on was made, so this shows your photo with the look pinned beside it.' : 'AI-generated try-on. The real fit may differ.'}</p>
-      {preset && <div className="poses rise" role="group" aria-label="Pose">
-        {POSES.map((p) => <button type="button" key={p.id} aria-pressed={pose === p.id} onClick={() => setPose(p.id)}>{p.label}</button>)}
-        <button type="button" aria-pressed={pose === 'back'} onClick={() => setPose(pose === 'back' ? 'front' : 'back')}>Back</button>
-      </div>}
-      <div className="acts rise">
-        <button ref={first} className="btn primary" onClick={onReserve}>Reserve this look</button>
-        <button className="btn" onClick={onKeep}>Add to my show</button>
-        <button className="btn" onClick={onAnother}>Try another look</button>
+    <div ref={box} tabIndex={-1} className="ov play" role="dialog" aria-modal="true" aria-labelledby="rv-h" onKeyDown={(e) => e.key === 'Escape' && onAnother()}>
+      <div className="rvwrap">
+        <div className="stage">
+          {preset
+            ? <img key={pose} className="flipin" src={presetImage(preset, pose)} alt={`AI-generated try-on: our model wearing ${look.name}${poseAlt}`} />
+            : <img src={view!.resultUrl!} alt={view!.demo ? `Demo picture: your photo with ${look.name} beside it` : `AI-generated try-on: you wearing ${look.name}`} />}
+          <span className="valance" aria-hidden="true" /><span className="cur l" aria-hidden="true"><i /></span><span className="cur r" aria-hidden="true"><i /></span>
+        </div>
+        <div className="rvside">
+          <div className="rvtitle rise">
+            <h2 className="rvnum" id="rv-h">Look {pad(look.n)}</h2>
+            <p className="rvname">{look.name}{look.price ? `, ${look.price}` : ''}</p>
+          </div>
+          {preset && <div className="poses rise" role="group" aria-label="Pose">
+            {POSES.map((p) => <button type="button" key={p.id} aria-pressed={pose === p.id} onClick={() => setPose(p.id)}>{p.label}</button>)}
+            <button type="button" aria-pressed={pose === 'back'} onClick={() => setPose(pose === 'back' ? 'front' : 'back')}>Back</button>
+          </div>}
+          <p className="cap rise">{preset ? `AI-generated try-on, made ahead on our house model.${live ? ' Your own photo gets a live fitting.' : ''}` : view!.demo ? 'Demo mode: no try-on was made, so this shows your photo with the look pinned beside it.' : 'AI-generated try-on. The real fit may differ.'}</p>
+          <div className="acts rise">
+            <button type="button" className="btn primary" disabled={reserved} onClick={onReserve}>{reserved ? 'Reserved' : 'Reserve this look'}</button>
+            <button type="button" className="btn" onClick={onKeep}>Add to my show</button>
+            <button type="button" className="linkbtn" onClick={onAnother}>Try another look</button>
+          </div>
+        </div>
       </div>
       {fx && <div className="fx go" aria-hidden="true">
         {fx.flashes.map((f, i) => <span key={'f' + i} className="flash" style={{ left: `${f.l}vw`, top: `${f.t}vh`, ['--d' as string]: `${f.d}s` }} />)}
@@ -337,11 +393,12 @@ function Reveal({ result, onKeep, onAnother, onReserve }: { result: Result; onKe
   );
 }
 
-function Reserve({ slug, look, tryonId, onClose }: { slug: string; look: PublicLook; tryonId?: string; onClose: () => void }) {
+function Reserve({ slug, look, tryonId, onDone, onClose }: { slug: string; look: PublicLook; tryonId?: string; onDone: () => void; onClose: () => void }) {
   const [size, setSize] = useState(look.sizes.length === 1 ? look.sizes[0] : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
+  const box = useDialog<HTMLDivElement>();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!size) return setErr('Pick a size.');
@@ -351,6 +408,7 @@ function Reserve({ slug, look, tryonId, onClose }: { slug: string; look: PublicL
     try {
       await api.reserve(slug, { lookId: look.id, size, name: String(f.get('name')), contact: String(f.get('contact')), tryonId });
       setDone(true);
+      onDone();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -358,16 +416,16 @@ function Reserve({ slug, look, tryonId, onClose }: { slug: string; look: PublicL
     }
   }
   return (
-    <div className="ov" role="dialog" aria-modal="true" aria-labelledby="res-h" style={{ zIndex: 25 }} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div ref={box} tabIndex={-1} className="ov" role="dialog" aria-modal="true" aria-labelledby="res-h" style={{ zIndex: 25 }} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       {done ? (
         <div className="sheet" style={{ textAlign: 'center', justifyItems: 'center' }}>
-          <p className="rvnum" id="res-h">Reserved</p>
+          <h2 className="rvnum" id="res-h">Reserved</h2>
           <p>Look {pad(look.n)}, {look.name}, in {size}. The designer will contact you about payment and pickup.</p>
-          <button className="btn primary" onClick={onClose} autoFocus>Back to the show</button>
+          <button className="btn primary" onClick={onClose} autoFocus>Back to the look</button>
         </div>
       ) : (
         <form className="sheet" onSubmit={submit}>
-          <h2 id="res-h" style={{ margin: 0, fontSize: 34 }}>Reserve Look {pad(look.n)}</h2>
+          <h2 id="res-h" className="sheet-h">Reserve Look {pad(look.n)}</h2>
           <p className="muted" style={{ margin: 0 }}>{look.name}{look.price ? `, ${look.price}` : ''}. Reserving costs nothing now. The designer will reach out to you.</p>
           <div className="sizes" role="group" aria-label="Size">
             {look.sizes.map((s) => <button type="button" key={s} aria-pressed={s === size} onClick={() => setSize(s)}>{s}</button>)}
@@ -385,8 +443,7 @@ function Reserve({ slug, look, tryonId, onClose }: { slug: string; look: PublicL
 function Runway({ kept, onClose }: { kept: Kept[]; onClose: () => void }) {
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(!reduced());
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => close.current?.focus(), []);
+  const box = useDialog<HTMLDivElement>();
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => setI((x) => (x + 1) % kept.length), 2800);
@@ -395,19 +452,20 @@ function Runway({ kept, onClose }: { kept: Kept[]; onClose: () => void }) {
   const k = kept[i];
   const go = (d: number) => setI((x) => (x + d + kept.length) % kept.length);
   return (
-    <div className="ov" role="dialog" aria-modal="true" aria-label="Your mini fashion show"
+    <div ref={box} tabIndex={-1} className="ov" role="dialog" aria-modal="true" aria-label="Your mini fashion show"
       onKeyDown={(e) => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'Escape') onClose(); }}>
       <div className="rwwrap">
-        <div className="rwslide" key={k.tryonId + i}><img src={k.walkUrl || k.resultUrl} alt={`AI-generated try-on, ${k.name}`} /></div>
+        <div className="rwslide" key={k.tryonId + i}><img src={k.walkUrl || k.resultUrl} alt={`${k.demo ? DEMO_CAPTION : AI_CAPTION}, ${k.name}`} /></div>
         <div className="rwside">
-          <p className="rwnum">Look {pad(i + 1)} of {pad(kept.length)}</p>
+          <p className="rwnum">Look {pad(k.n)}</p>
           <p className="rwname">{k.name}</p>
-          <div className="dots">{kept.map((x, j) => <span key={x.tryonId} className={j === i ? 'on' : ''} />)}</div>
+          <p className="cap">{k.demo ? DEMO_CAPTION : AI_CAPTION}</p>
+          <div className="dots" role="img" aria-label={`${i + 1} of ${kept.length}`}>{kept.map((x, j) => <span key={x.tryonId} className={j === i ? 'on' : ''} />)}</div>
           <div className="rwctl">
             <button aria-label="Previous look" onClick={() => go(-1)}>‹</button>
-            <button onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>
+            <button className="pp" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>
             <button aria-label="Next look" onClick={() => go(1)}>›</button>
-            <button ref={close} onClick={onClose}>Close show</button>
+            <button onClick={onClose}>Close show</button>
           </div>
         </div>
       </div>
