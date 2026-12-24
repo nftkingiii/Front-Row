@@ -44,6 +44,64 @@ Front Row is one long-running Node server. It keeps a fitting-room queue in memo
 3. Set `PUBLIC_BASE_URL` to the site's address, so the QR codes point to it.
 4. When the key arrives, add `CLOTHSY_API_KEY` as a secret variable and redeploy.
 
+### On the Azure server
+
+Front Row can share the Azure server that runs the Telegraph miners. It runs as its own service, so it can't touch them. It serves everything from the root of its address (`/api`, `/files`, the pages), so it needs its own hostname rather than a path like `/front-row` under the miners' address.
+
+1. Check there's room and pick a free port. Run `free -m` and `ss -ltn`. Front Row needs about 300 MB of memory. These steps use port `8790`.
+2. On your PC, build it and pack what the server needs:
+   ```bash
+   git pull && npm ci && npm run build
+   tar -czf front-row.tar.gz package.json package-lock.json dist dist-server
+   ```
+   Then copy `front-row.tar.gz` to `~/up/` on the server, the same way as the miners' packages.
+3. On the server, unpack it, install, and make a folder for its data:
+   ```bash
+   sudo useradd --system --no-create-home front-row || true
+   sudo mkdir -p /srv/front-row/app /var/lib/front-row
+   sudo tar -xzf ~/up/front-row.tar.gz -C /srv/front-row/app
+   cd /srv/front-row/app && sudo npm ci --omit=dev --no-audit --no-fund
+   sudo chown -R front-row: /var/lib/front-row
+   ```
+4. Make its settings file. Leave the Clothsy key out for now, so it runs in demo mode:
+   ```bash
+   sudo install -m 600 /dev/null /etc/front-row.env
+   sudo tee /etc/front-row.env >/dev/null <<'EOF'
+   PORT=8790
+   DATA_DIR=/var/lib/front-row
+   PUBLIC_BASE_URL=https://YOUR-FRONT-ROW-HOSTNAME
+   EOF
+   ```
+5. Add a service at `/etc/systemd/system/front-row.service`:
+   ```ini
+   [Unit]
+   Description=Front Row
+   After=network-online.target
+
+   [Service]
+   User=front-row
+   WorkingDirectory=/srv/front-row/app
+   EnvironmentFile=/etc/front-row.env
+   ExecStart=/usr/bin/env node dist-server/server/index.js
+   Restart=always
+   MemoryMax=600M
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   Then `sudo systemctl daemon-reload && sudo systemctl enable --now front-row`. It needs Node 22 or newer. If `node -v` shows older, point `ExecStart` at a newer Node on the server.
+6. Give it a hostname. A free one that needs no account is `front-row.A-B-C-D.sslip.io`, where `A-B-C-D` is the server's public IP with dashes. Point the server's web front at the port. If that's Caddy, add this to the Caddyfile and run `sudo systemctl reload caddy`:
+   ```
+   front-row.A-B-C-D.sslip.io {
+       reverse_proxy 127.0.0.1:8790
+   }
+   ```
+   Caddy gets the HTTPS certificate by itself and passes the live board's stream through as it is. Ports 80 and 443 are already open for the miners. Put the same hostname in `PUBLIC_BASE_URL` and restart Front Row, so the QR codes point to it.
+7. Check it: `curl https://front-row.A-B-C-D.sslip.io/api/health` should show `"mode":"mock"`. Open the address and try the sample show.
+8. When the Clothsy key arrives, add `CLOTHSY_API_KEY=...` to `/etc/front-row.env` on the server yourself, then `sudo systemctl restart front-row`. The health check then shows `"mode":"live"`. The key stays on the server and never goes in the repo.
+
+To update later, rebuild on your PC, copy the new package over, unpack it into `/srv/front-row/app`, run `npm ci --omit=dev` there and restart the service. Data in `/var/lib/front-row` stays.
+
 Vercel's serverless functions don't fit as is: they stop after each request, so the queue and the board stream would cut off, and their disk is wiped. Running there would mean moving storage to Vercel Blob and a Redis store, and replacing the queue and the stream with polling.
 
 ## Privacy
